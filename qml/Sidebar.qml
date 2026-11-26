@@ -12,10 +12,15 @@ PanelWindow {
     readonly property var a: panel.controller.appearance
     readonly property var b: panel.controller.behavior
     readonly property var monitor: Hyprland.monitorFor(screen)
-    readonly property bool blocked: !!(panel.b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
-    readonly property bool opened: panel.controller.mode !== "hidden" && panel.controller.activeScreen === screen.name && !blocked
+    readonly property bool blocked: !panel.controller.ready || !!(panel.b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
+    readonly property bool opened: !!screen && panel.controller.mode !== "hidden" && panel.controller.activeScreen === screen.name && !blocked
+    property real reveal: opened ? 1 : 0
+    Behavior on reveal {
+        enabled: panel.controller.ready
+        NumberAnimation { duration: panel.b.animationDuration || 0; easing.type: Easing.OutCubic }
+    }
     anchors { top: true; bottom: true; right: true }
-    implicitWidth: Math.min(screen.width, (panel.a.columns || 3) * ((panel.a.iconSize || 48) + (panel.a.spacing || 0)) + (panel.a.spacing || 0) + 12)
+    implicitWidth: Math.min(screen ? screen.width : 1, (panel.a.columns || 3) * ((panel.a.iconSize || 48) + (panel.a.spacing || 0)) + (panel.a.spacing || 0) + 12)
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.namespace: "omarchy-sidebar"
@@ -29,13 +34,13 @@ PanelWindow {
     }
     Timer {
         id: openTimer; interval: panel.b.openDelay || 0
-        onTriggered: { if (hover.hovered && !panel.blocked) { panel.controller.activeScreen = panel.screen.name; panel.controller.mode = "mouse"; } }
+        onTriggered: { if (panel.screen && hover.hovered && !panel.blocked && panel.controller.mode !== "keyboard") { panel.controller.activeScreen = panel.screen.name; panel.controller.mode = "mouse"; } }
     }
-    Timer { id: hideTimer; interval: panel.b.hideDelay || 0; onTriggered: { if (panel.controller.mode === "mouse" && !hover.hovered) panel.controller.close(); } }
+    Timer { id: hideTimer; interval: panel.b.hideDelay || 0; onTriggered: { if (panel.controller.mode === "mouse" && panel.screen && panel.controller.activeScreen === panel.screen.name && !hover.hovered) panel.controller.close(); } }
     HoverHandler {
         id: hover
         onHoveredChanged: {
-            if (hovered) { hideTimer.stop(); if (!panel.opened) openTimer.restart(); }
+            if (hovered) { hideTimer.stop(); if (!panel.opened && panel.controller.mode !== "keyboard") openTimer.restart(); }
             else { openTimer.stop(); if (panel.controller.mode === "mouse") hideTimer.restart(); }
         }
     }
@@ -48,19 +53,23 @@ PanelWindow {
             const view = gridScroll.contentItem as Flickable;
             if (!view) return;
             const bottom = top + panel.a.iconSize;
+            const left = item.column * (panel.a.iconSize + panel.a.spacing);
+            const right = left + panel.a.iconSize;
+            if (left < view.contentX) view.contentX = left;
+            else if (right > view.contentX + gridScroll.availableWidth)
+                view.contentX = Math.max(0, right - gridScroll.availableWidth);
             if (top < view.contentY) view.contentY = top;
             else if (bottom > view.contentY + gridScroll.availableHeight)
                 view.contentY = Math.max(0, bottom - gridScroll.availableHeight);
         }
     }
-    onBlockedChanged: { if (blocked && panel.controller.activeScreen === screen.name) panel.controller.close(); }
+    onBlockedChanged: { if (blocked && screen && panel.controller.activeScreen === screen.name) panel.controller.close(); }
     Rectangle {
         id: surface
         width: panel.width; height: panel.height
-        x: panel.opened ? 0 : width
+        x: width * (1 - panel.reveal)
         color: Qt.rgba(panel.controller.background.r, panel.controller.background.g, panel.controller.background.b, panel.a.opacity || 0.95)
         radius: panel.a.radius || 0
-        Behavior on x { NumberAnimation { duration: panel.b.animationDuration || 0; easing.type: Easing.OutCubic } }
         border.color: panel.controller.accent; border.width: 1
         FocusScope {
             id: keyboard
@@ -81,8 +90,11 @@ PanelWindow {
                 anchors.fill: parent
                 anchors.margins: panel.a.spacing || 0
                 clip: true
-                contentWidth: availableWidth
+                activeFocusOnTab: false
+                focusPolicy: Qt.NoFocus
+                contentWidth: Math.max(availableWidth, (panel.a.columns || 3) * ((panel.a.iconSize || 48) + (panel.a.spacing || 0)) - (panel.a.spacing || 0))
                 Item {
+                    implicitWidth: gridScroll.contentWidth
                     implicitHeight: (panel.a.rows || 12) * ((panel.a.iconSize || 48) + (panel.a.spacing || 0))
                     Repeater {
                         model: panel.controller.items

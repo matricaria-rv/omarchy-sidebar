@@ -79,6 +79,7 @@ class BackendTests(unittest.TestCase):
         b.ROOT.mkdir(parents=True)
         generated = b.ROOT / 'hyprland.lua'
         generated.write_text('-- previous integration\n')
+        (b.ROOT / 'installed').touch()
         def run(args, **kwargs):
             if args[-1] == 'binds': return subprocess.CompletedProcess(args, 0, '[]', '')
             if args[-1] == 'configerrors': return subprocess.CompletedProcess(args, 0, 'test failure', '')

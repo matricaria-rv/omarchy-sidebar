@@ -14,20 +14,26 @@ FloatingWindow {
     property int revision: 0
     visible: false
     title: "Omarchy Sidebar — Налаштування"
-    implicitWidth: 980
-    implicitHeight: 760
+    implicitWidth: Math.min(980, screen ? screen.width - 40 : 980)
+    implicitHeight: Math.min(760, screen ? screen.height - 40 : 760)
     color: window.controller.background
     function showSettings() {
         if (!window.controller.config) return;
-        draft = JSON.parse(JSON.stringify(window.controller.config));
         window.controller.close();
+        if (visible) return;
+        window.controller.saveStatus = "";
+        cell = 0;
+        dragged = null;
+        draggedIndex = -1;
+        draft = JSON.parse(JSON.stringify(window.controller.config));
         visible = true;
     }
     function itemAt(index, currentRevision) {
-        if (!draft) return null;
+        if (!draft || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return null;
         return draft.pages[0].items.find(i => i.row === Math.floor(index / draft.appearance.columns) && i.column === index % draft.appearance.columns) || null;
     }
     function put(index, item, sourceIndex) {
+        if (!draft || !item || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return;
         var items = draft.pages[0].items;
         var target = itemAt(index);
         var source = sourceIndex >= 0 ? itemAt(sourceIndex) : null;
@@ -80,7 +86,8 @@ FloatingWindow {
                                 id: rowMouse; anchors.fill: parent; hoverEnabled: true
                                 drag.target: ghost
                                 onPressed: { window.dragged = appRow.payload; window.draggedIndex = -1; }
-                                onReleased: { ghost.Drag.drop(); ghost.x = 0; ghost.y = 0; }
+                                onReleased: { ghost.Drag.drop(); ghost.x = 0; ghost.y = 0; window.dragged = null; window.draggedIndex = -1; }
+                                onCanceled: { ghost.Drag.cancel(); ghost.x = 0; ghost.y = 0; window.dragged = null; }
                                 onDoubleClicked: window.put(window.cell, appRow.payload, -1)
                             }
                             Item { id: ghost; width: 32; height: 32; Drag.active: rowMouse.drag.active; Drag.hotSpot.x: 16; Drag.hotSpot.y: 16; Drag.keys: ["sidebar-item"] }
@@ -112,14 +119,15 @@ FloatingWindow {
                                     color: "#223344"; border.color: window.cell === index ? window.controller.accent : "#556677"
                                     Image { anchors.centerIn: parent; width: 40; height: 40; visible: !!gridCell.entry; source: Quickshell.iconPath(gridCell.entry ? gridCell.entry.icon : "", "application-x-executable") }
                                     MouseArea {
-                                        id: cellMouse; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        id: cellMouse; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; hoverEnabled: true
                                         drag.target: cellGhost
                                         onPressed: mouse => {
                                             window.cell = gridCell.index;
-                                            window.dragged = gridCell.entry; window.draggedIndex = gridCell.index;
+                                            window.dragged = mouse.button === Qt.LeftButton ? gridCell.entry : null; window.draggedIndex = gridCell.index;
                                             if (mouse.button === Qt.RightButton) window.remove(gridCell.index);
                                         }
-                                        onReleased: { cellGhost.Drag.drop(); cellGhost.x = 0; cellGhost.y = 0; }
+                                        onReleased: { cellGhost.Drag.drop(); cellGhost.x = 0; cellGhost.y = 0; window.dragged = null; window.draggedIndex = -1; }
+                                        onCanceled: { cellGhost.Drag.cancel(); cellGhost.x = 0; cellGhost.y = 0; window.dragged = null; }
                                     }
                                     Item { id: cellGhost; width: 40; height: 40; Drag.active: cellMouse.drag.active && !!window.dragged; Drag.keys: ["sidebar-item"]; Drag.hotSpot.x: 20; Drag.hotSpot.y: 20 }
                                     DropArea { anchors.fill: parent; keys: ["sidebar-item"]; onDropped: drop => { if (window.dragged) { window.put(gridCell.index, window.dragged, window.draggedIndex); drop.acceptProposedAction(); } } }
@@ -143,7 +151,7 @@ FloatingWindow {
                             id: formRow1
                             required property var modelData
                             Label { text: formRow1.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
-                            SpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; window.revision++; } }
+                            SpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; window.cell = Math.min(window.cell, window.draft.appearance.columns * window.draft.appearance.rows - 1); window.revision++; } }
                         }
                     }
                     RowLayout {
@@ -190,11 +198,11 @@ FloatingWindow {
                 }
             }
         }
-        Label { text: window.controller.error; visible: text !== ""; color: "#ff7777"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Label { text: window.controller.error || window.controller.saveStatus; visible: text !== ""; color: window.controller.error ? "#ff7777" : window.controller.foreground; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {
             Item { Layout.fillWidth: true }
             Button { text: "Закрити"; onClicked: window.visible = false }
-            Button { text: "Зберегти"; onClicked: window.controller.save(window.draft) }
+            Button { text: "Зберегти"; enabled: !!window.draft; onClicked: window.controller.save(window.draft) }
         }
     }
 }

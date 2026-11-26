@@ -2,7 +2,8 @@
 function next(items, current, dx, dy, columns, rows) {
     var visible = items.filter(i => i.column < columns && i.row < rows);
     if (!visible.length) return -1;
-    if (current < 0 || !items[current]) return items.indexOf(visible[0]);
+    visible.sort((a, b) => a.row - b.row || a.column - b.column);
+    if (current < 0 || !items[current] || visible.indexOf(items[current]) < 0) return items.indexOf(visible[0]);
     var origin = items[current], best = -1, score = Infinity;
     for (var i = 0; i < items.length; ++i) {
         var p = items[i];

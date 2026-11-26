@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 import shutil
+import shlex
+import stat
 import subprocess
 import sys
 import tempfile
@@ -25,10 +27,16 @@ DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48
 
 def validate(value):
     result = copy.deepcopy(DEFAULT)
-    if not isinstance(value, dict) or value.get('version', 1) != 1:
+    if (not isinstance(value, dict) or type(value.get('version', 1)) is not int
+            or value.get('version', 1) != 1):
         raise ValueError('Unsupported configuration version')
     for group in ('appearance', 'behavior'):
-        result[group].update(value.get(group, {}))
+        fields = value.get(group, {})
+        if not isinstance(fields, dict):
+            raise ValueError(f'{group} must be an object')
+        if fields.keys() - result[group].keys():
+            raise ValueError(f'Unknown fields in {group}')
+        result[group].update(fields)
     ranges = {'columns': (1, 12), 'rows': (1, 40), 'iconSize': (16, 128),
               'spacing': (0, 48), 'opacity': (0.1, 1), 'radius': (0, 64),
               'edgeWidth': (1, 24), 'edgeStart': (0, 99), 'edgeEnd': (1, 100),
@@ -42,7 +50,7 @@ def validate(value):
                 if key != 'opacity' and not isinstance(val, int):
                     raise ValueError(f'{key} must be integer')
     for key in ('background', 'foreground', 'accent'):
-        if not re.fullmatch(r'#[0-9a-fA-F]{6}', result['appearance'][key]):
+        if not isinstance(result['appearance'][key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', result['appearance'][key]):
             raise ValueError(f'Invalid color: {key}')
     b = result['behavior']
     if b['edgeStart'] >= b['edgeEnd']:
@@ -54,33 +62,54 @@ def validate(value):
         if not isinstance(b[key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('toggleKey', 'settingsKey'):
-        if not re.fullmatch(r'(?:SUPER|CTRL|ALT|SHIFT)(?: \+ (?:SUPER|CTRL|ALT|SHIFT))* \+ [A-Za-z0-9]+', b[key]):
-            raise ValueError('Use shortcut format SUPER + SHIFT + Z')
+        b[key] = normalize_shortcut(b[key])
     if b['toggleKey'] == b['settingsKey']:
         raise ValueError('Shortcuts must differ')
     pages = value.get('pages', result['pages'])
-    if not isinstance(pages, list) or len(pages) != 1 or pages[0].get('id') != 'main':
-        raise ValueError('v0.1 supports exactly one main page')
+    if (not isinstance(pages, list) or len(pages) != 1
+            or not isinstance(pages[0], dict) or pages[0].get('id') != 'main'
+            or not isinstance(pages[0].get('items'), list)):
+        raise ValueError('v0.1 supports exactly one main page with an items array')
     occupied = set()
     for item in pages[0]['items']:
+        if not isinstance(item, dict):
+            raise ValueError('Item must be an object')
         pos = (item.get('row'), item.get('column'))
         if any(not isinstance(n, int) or isinstance(n, bool) for n in pos) or min(pos) < 0 or max(pos) > 1000 or pos in occupied:
             raise ValueError('Invalid or duplicate cell')
         occupied.add(pos)
-        if item.get('kind') not in ('desktop', 'command') or not isinstance(item.get('name'), str):
-            raise ValueError('Invalid item')
+        if item.get('kind') not in ('desktop', 'command') or not isinstance(item.get('name'), str) or not item['name'].strip():
+            raise ValueError('Invalid item name or kind')
+        if not isinstance(item.get('icon', ''), str):
+            raise ValueError('Icon must be a string')
         key = 'desktopId' if item['kind'] == 'desktop' else 'command'
-        if not isinstance(item.get(key), str) or not item[key].strip():
-            raise ValueError(f'Missing {key}')
+        if not isinstance(item.get(key), str) or not item[key].strip() or '\0' in item[key]:
+            raise ValueError(f'Missing or invalid {key}')
     result['pages'] = copy.deepcopy(pages)
     return result
 
 
+MODIFIERS = {'SUPER': 64, 'CTRL': 4, 'ALT': 8, 'SHIFT': 1}
+
+
+def normalize_shortcut(value):
+    if not isinstance(value, str):
+        raise ValueError('Shortcut must be a string')
+    parts = value.upper().split(' + ')
+    if (len(parts) < 2 or any(p not in MODIFIERS for p in parts[:-1])
+            or not re.fullmatch(r'[A-Z0-9]+', parts[-1])
+            or len(set(parts[:-1])) != len(parts[:-1])):
+        raise ValueError('Use shortcut format SUPER + SHIFT + Z, without duplicate modifiers')
+    return ' + '.join([m for m in MODIFIERS if m in parts[:-1]] + [parts[-1]])
+
+
 def atomic(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
+    previous_mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
     fd, name = tempfile.mkstemp(dir=path.parent, prefix='.' + path.name)
+    os.fchmod(fd, previous_mode)
     try:
-        with os.fdopen(fd, 'w') as stream:
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
@@ -99,7 +128,7 @@ def load():
     path = ROOT / 'config.json'
     if not path.exists():
         atomic(path, json.dumps(DEFAULT, indent=2) + '\n')
-    return validate(json.loads(path.read_text()))
+    return validate(json.loads(path.read_text(encoding='utf-8')))
 
 
 def theme():
@@ -108,21 +137,29 @@ def theme():
         colors = tomllib.loads((CONFIG / 'omarchy/current/theme/colors.toml').read_text())
     except (OSError, ValueError):
         pass
-    return {k: colors.get(k, DEFAULT['appearance'][k]) for k in ('background', 'foreground', 'accent')}
+    return {k: colors[k] if isinstance(colors.get(k), str) and re.fullmatch(r'#[0-9a-fA-F]{6}', colors[k])
+            else DEFAULT['appearance'][k] for k in ('background', 'foreground', 'accent')}
 
 
 def check_conflicts(config):
     """Refuse collisions; never silently unbind another application."""
-    proc = subprocess.run(['hyprctl', '-j', 'binds'], capture_output=True, text=True)
+    proc = subprocess.run(['hyprctl', '-j', 'binds'], capture_output=True, text=True, timeout=5)
     if proc.returncode:
         raise RuntimeError('Cannot inspect Hyprland bindings; run integration inside an accessible Hyprland session')
     binds = json.loads(proc.stdout)
     for name in ('toggleKey', 'settingsKey'):
-        parts = config['behavior'][name].upper().split(' + ')
-        mask = sum({'SHIFT': 1, 'CTRL': 4, 'ALT': 8, 'SUPER': 64}[p] for p in set(parts[:-1]))
+        parts = normalize_shortcut(config['behavior'][name]).split(' + ')
+        mask = sum(MODIFIERS[p] for p in parts[:-1])
         for binding in binds:
             if binding.get('modmask') == mask and str(binding.get('key', '')).upper() == parts[-1]:
-                if 'omarchy-sidebar' not in binding.get('arg', ''):
+                try:
+                    command = shlex.split(binding.get('arg', ''))
+                except ValueError:
+                    command = []
+                owned = (binding.get('dispatcher') == 'exec' and len(command) == 2
+                         and command[0] == str(Path.home() / '.local/bin/omarchy-sidebar')
+                         and command[1] in ('toggle', 'settings'))
+                if not owned:
                     raise RuntimeError(f'Shortcut conflict: {config["behavior"][name]}: {binding.get("arg", "")}')
 
 
@@ -130,26 +167,46 @@ BEGIN = '# BEGIN omarchy-sidebar'
 END = '# END omarchy-sidebar'
 
 
-def _integrate(config, remove=False, check=True):
+def _integrate(config, remove=False, check=True, persist=False):
     hypr = CONFIG / 'hypr'
     lua = (hypr / 'hyprland.lua').exists()
     main = hypr / ('hyprland.lua' if lua else 'hyprland.conf')
     begin, end = (BEGIN.replace('#', '--'), END.replace('#', '--')) if lua else (BEGIN, END)
-    existing = main.read_text() if main.exists() else ''
+    if not main.is_file():
+        if remove:
+            if (ROOT / 'installed').exists():
+                for name in ('hyprland.lua', 'hyprland.conf', 'installed'):
+                    (ROOT / name).unlink(missing_ok=True)
+            return
+        raise RuntimeError('No Hyprland user configuration found; use --no-integrate for a trial')
+    existing = main.read_text(encoding='utf-8')
     pattern = re.compile(r'\n?' + re.escape(begin) + r'\n.*?' + re.escape(end) + r'\n?', re.S)
+    if existing.count(begin) != existing.count(end) or existing.count(begin) > 1:
+        raise RuntimeError('Malformed sidebar integration markers; restore the main config from backup')
+    if begin in existing and not pattern.search(existing):
+        raise RuntimeError('Sidebar integration markers are out of order or incomplete')
     clean = pattern.sub('\n', existing)
     generated = ROOT / ('hyprland.lua' if lua else 'hyprland.conf')
+    managed = (ROOT / 'installed').exists() or begin in existing
+    if remove and not managed:
+        return
+    if main.is_symlink():
+        raise RuntimeError('Hyprland main config is a symlink; integration requires a regular file')
+    if not remove and generated.exists() and not managed:
+        raise RuntimeError('Existing generated-config path is not owned by this installation')
+    if not lua and any(c in str(generated) + str(Path.home()) for c in '\r\n$#'):
+        raise RuntimeError('Legacy Hyprland config paths cannot contain newline, $ or #')
     if not remove:
         if check:
             check_conflicts(config)
         launcher = str(Path.home() / '.local/bin/omarchy-sidebar')
         # JSON string quoting is also valid Lua string quoting for normal paths.
         if lua:
-            lines = [f'o.bind({json.dumps(config["behavior"][key])}, "Omarchy Sidebar", {json.dumps(shlex_command(launcher, action))})'
+            lines = [f'o.bind({json.dumps(config["behavior"][key], ensure_ascii=False)}, "Omarchy Sidebar", {json.dumps(shlex_command(launcher, action), ensure_ascii=False)})'
                      for key, action in [('toggleKey', 'toggle'), ('settingsKey', 'settings')]]
             if config['behavior']['autostart']:
-                lines.append(f'o.launch_on_start({json.dumps(shlex_command(launcher, "start"))})')
-            source = f'dofile({json.dumps(str(generated))})'
+                lines.append(f'o.launch_on_start({json.dumps(shlex_command(launcher, "start"), ensure_ascii=False)})')
+            source = f'dofile({json.dumps(str(generated), ensure_ascii=False)})'
         else:
             lines = []
             for key, action in [('toggleKey', 'toggle'), ('settingsKey', 'settings')]:
@@ -158,42 +215,53 @@ def _integrate(config, remove=False, check=True):
             if config['behavior']['autostart']:
                 lines.append(f'exec-once = {shlex_command(launcher, "start")}')
             source = 'source = ' + str(generated)
-        backup(generated)
-        atomic(generated, '\n'.join(lines) + '\n')
+        if generated.is_symlink():
+            raise RuntimeError('Refusing to replace a symlink at the generated configuration path')
+        write_changed(generated, '\n'.join(lines) + '\n')
+        atomic(ROOT / 'installed', '')
         clean = clean.rstrip() + f'\n\n{begin}\n{source}\n{end}\n'
     if clean != existing:
         backup(main)
         atomic(main, clean)
     if remove:
         generated.unlink(missing_ok=True)
+        (ROOT / 'installed').unlink(missing_ok=True)
+    if persist:
+        write_config(config)
     if check:
-        reload_result = subprocess.run(['hyprctl', 'reload'], capture_output=True, text=True)
-        errors = subprocess.run(['hyprctl', 'configerrors'], capture_output=True, text=True)
+        reload_result = subprocess.run(['hyprctl', 'reload'], capture_output=True, text=True, timeout=5)
+        errors = subprocess.run(['hyprctl', 'configerrors'], capture_output=True, text=True, timeout=5)
         if reload_result.returncode or errors.returncode or errors.stdout.strip() not in ('', 'ok'):
             raise RuntimeError('Hyprland validation failed: ' + reload_result.stderr + errors.stdout + errors.stderr)
 
 
-def integrate(config, remove=False, check=True):
+def integrate(config, remove=False, check=True, persist=False):
     """Restore every affected file when reload or validation fails."""
     hypr = CONFIG / 'hypr'
     paths = [hypr / 'hyprland.lua', hypr / 'hyprland.conf',
-             ROOT / 'hyprland.lua', ROOT / 'hyprland.conf']
+             ROOT / 'hyprland.lua', ROOT / 'hyprland.conf', ROOT / 'installed', ROOT / 'config.json']
     snapshots = {p: p.read_bytes() if p.exists() else None for p in paths}
+    modes = {p: stat.S_IMODE(p.stat().st_mode) for p in paths if p.exists()}
     try:
-        _integrate(config, remove, check)
+        _integrate(config, remove, check, persist)
     except Exception:
-        for path, content in snapshots.items():
+        changed = [p for p in paths if (p.read_bytes() if p.exists() else None) != snapshots[p]]
+        for path in changed:
+            content = snapshots[path]
             if content is None:
                 path.unlink(missing_ok=True)
             else:
-                atomic(path, content.decode())
-        if check:
-            subprocess.run(['hyprctl', 'reload'], capture_output=True)
+                atomic(path, content.decode('utf-8'))
+                path.chmod(modes[path])
+        if check and changed:
+            try:
+                subprocess.run(['hyprctl', 'reload'], capture_output=True, timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
         raise
 
 
 def shlex_command(path, action):
-    import shlex
     return shlex.quote(path) + ' ' + action
 
 
@@ -213,26 +281,79 @@ def launch_desktop(desktop_id):
     raise ValueError('Desktop entry no longer exists: ' + desktop_id)
 
 
+def write_changed(path, content):
+    if path.exists() and path.read_text(encoding='utf-8') == content:
+        return
+    backup(path)
+    atomic(path, content)
+
+
+def write_config(config):
+    write_changed(ROOT / 'config.json', json.dumps(config, ensure_ascii=False, indent=2) + '\n')
+
+
 def handle(request):
+    if not isinstance(request, dict) or request.get('action') not in ('load', 'save', 'launch'):
+        raise ValueError('Unknown backend action')
     if request['action'] == 'launch':
         launch_desktop(request['config']['desktopId'])
     if request['action'] == 'save':
         config = validate(request['config'])
-        if (ROOT / 'installed').exists():
-            integrate(config)
-        backup(ROOT / 'config.json')
-        atomic(ROOT / 'config.json', json.dumps(config, ensure_ascii=False, indent=2) + '\n')
+        previous = load()
+        keys = ('toggleKey', 'settingsKey', 'autostart')
+        changed = any(config['behavior'][key] != previous['behavior'][key] for key in keys)
+        if (ROOT / 'installed').exists() and changed:
+            integrate(config, persist=True)
+        else:
+            write_config(config)
     return {'config': load(), 'theme': theme(), 'action': request['action']}
+
+
+def doctor():
+    """Read-only diagnostics for the first run; never create config or reload Hyprland."""
+    checks = {}
+    for binary in ('qs', 'python3', 'gio', 'hyprctl'):
+        checks[binary] = 'ok' if shutil.which(binary) else 'missing'
+    path = ROOT / 'config.json'
+    try:
+        config = validate(json.loads(path.read_text(encoding='utf-8'))) if path.exists() else copy.deepcopy(DEFAULT)
+        checks['config'] = 'ok' if path.exists() else 'not created yet (defaults valid)'
+    except (OSError, ValueError, TypeError) as error:
+        config = None
+        checks['config'] = str(error)
+    main = CONFIG / 'hypr' / ('hyprland.lua' if (CONFIG / 'hypr/hyprland.lua').exists() else 'hyprland.conf')
+    checks['hyprlandConfig'] = 'ok' if main.is_file() and not main.is_symlink() else 'missing or symlink (integration unavailable)'
+    try:
+        if config is None:
+            raise ValueError('Fix config before checking shortcuts')
+        check_conflicts(config)
+        result = subprocess.run(['hyprctl', 'configerrors'], capture_output=True, text=True, timeout=5)
+        if result.returncode or result.stdout.strip() not in ('', 'ok'):
+            raise RuntimeError(result.stdout.strip() or result.stderr.strip() or 'hyprctl failed')
+        checks['hyprland'] = 'ok (IPC accessible, no shortcut conflicts or config errors)'
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        checks['hyprland'] = str(error)
+    print(json.dumps(checks, ensure_ascii=False, indent=2))
 
 
 def main():
     if len(sys.argv) > 1:
-        if sys.argv[1] == 'init':
+        if sys.argv[1] == 'doctor':
+            doctor()
+        elif sys.argv[1] == 'init':
             load()
+        elif sys.argv[1] == 'preflight':
+            config = load()
+            main = CONFIG / 'hypr' / ('hyprland.lua' if (CONFIG / 'hypr/hyprland.lua').exists() else 'hyprland.conf')
+            if not main.is_file() or main.is_symlink():
+                raise RuntimeError('Integration requires a regular Hyprland user configuration file; use --no-integrate for a trial')
+            check_conflicts(config)
         elif sys.argv[1] == 'integrate':
             integrate(load())
         elif sys.argv[1] == 'remove':
             integrate(DEFAULT, remove=True, check=not ('--offline' in sys.argv))
+        else:
+            raise ValueError('Unknown backend command')
         return
     for line in sys.stdin:
         try:

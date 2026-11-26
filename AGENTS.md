@@ -4,7 +4,7 @@
 
 Це Omarchy Sidebar v0.1: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
-VALIDATION.md і ROADMAP.md. Основна документація українською, код та файли англійською.
+VALIDATION.md, AUDIT.md, FIRST_RUN.md і ROADMAP.md. Основна документація українською, код та файли англійською.
 Не замінюйте Quickshell іншою технологією без прямої вказівки користувача.
 
 ## Інваріанти
@@ -29,7 +29,7 @@ VALIDATION.md і ROADMAP.md. Основна документація украї�
 у звичайному автоматичному тесті — використовуйте тимчасовий HOME/XDG_CONFIG_HOME.
 
 Після зміни логіки виконайте scripts/check.sh. Для налаштувань —
-scripts/smoke-settings.sh. Node.js — лише dev dependency. Для змін інтеграції
+scripts/smoke-settings.sh; для протоколу QML↔Python — scripts/smoke-backend.sh. Node.js — лише dev dependency. Для змін інтеграції
 додайте сценарій rollback/idempotence. Для QML перевіряйте необхідні UI сценарії вручну,
 якщо доступний композитор; інакше явно зазначте обмеження.
 Після редагування реальної конфігурації Hyprland: hyprctl reload та configerrors.
@@ -38,3 +38,8 @@ scripts/smoke-settings.sh. Node.js — лише dev dependency. Для змін 
 за результатами перевірок. Не стверджуйте, що GitHub або ChatGPT Projects синхронізовано,
 якщо це не було фактично зроблено. Початковий коміт використовує технічну локальну email
 адресу; перед публічним релізом користувач може вибрати власний Git identity.
+
+Команда scripts/omarchy-sidebar doctor є read-only. Не плутайте проходження
+offscreen smoke з роботою Wayland input mask чи справжніми подіями Drag/Drop.
+Стан GitHub: приватний репозиторій опубліковано користувачем і надано доступ ChatGPT;
+не запускайте repo create повторно. Результат push кожного нового коміту перевіряйте окремо.
