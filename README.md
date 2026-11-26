@@ -9,7 +9,8 @@ Quickshell/QML малює панель праворуч, Python зі станд�
 Підготовлено реалізацію v0.1. Автоматичні перевірки й обмеження описані в
 [VALIDATION.md](VALIDATION.md). Повний графічний запуск у Hyprland ще потребує перевірки:
 середовище розробки не має доступу до Wayland/Hyprland сокетів.
-GitHub ще не опубліковано: системний `gh` не авторизований.
+Користувач авторизував `gh` як `romahkyc-spec`; CLI бачить цей акаунт.
+Публікація з середовища агента поки заблокована мережевою ізоляцією (DNS socket: operation not permitted).
 
 ## Встановлення
 
@@ -102,14 +103,14 @@ cd ~/omarchy-sidebar
 ## Публікація приватного репозиторію
 
 Локально вже є Git і гілка `main`. Якщо mise-посередник `gh` не запускається,
-використайте системний `/usr/bin/gh`:
+використайте системний `/usr/bin/gh`. Авторизацію `romahkyc-spec` уже виконано;
+повторювати її через мережеву помилку агента не потрібно. Виконайте у своєму терміналі:
 
 ```bash
 cd ~/omarchy-sidebar
-/usr/bin/gh auth login --hostname github.com --web --git-protocol https
 /usr/bin/gh auth setup-git
-/usr/bin/gh repo create omarchy-sidebar --private --source=. --remote=origin --push
-/usr/bin/gh repo view --json url --jq .url
+/usr/bin/gh repo create romahkyc-spec/omarchy-sidebar --private --source=. --remote=origin --push
+/usr/bin/gh repo view romahkyc-spec/omarchy-sidebar --json url,visibility
 ```
 
 Не додавайте токени в репозиторій. Початковий коміт має локальну технічну адресу

@@ -7,7 +7,7 @@
 - Перевірити Drag/Drop справжніми подіями миші, а не лише викликами моделі.
 - Перевірити fullscreen, декілька моніторів, hotplug, scale 1/1.5/2.
 - Підтвердити запуск .desktop через GIO, Terminal=true, Flatpak та D-Bus activation.
-- Авторизувати gh і опублікувати приватний omarchy-sidebar.
+- Опублікувати приватний romahkyc-spec/omarchy-sidebar із термінала з доступом до GitHub; користувач уже авторизував gh.
 
 ## v0.2
 
