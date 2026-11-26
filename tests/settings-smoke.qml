@@ -1,0 +1,31 @@
+import QtQuick
+import Quickshell
+import "../qml"
+
+ShellRoot {
+    QtObject {
+        id: controller
+        property var config: ({version:1,appearance:{columns:3,rows:12,iconSize:48,spacing:12,opacity:0.95,radius:16,autoTheme:true,background:"#1a1b26",foreground:"#c0caf5",accent:"#7aa2f7"},behavior:{toggleKey:"SUPER + Z",settingsKey:"SUPER + SHIFT + Z",edgeWidth:2,edgeStart:0,edgeEnd:100,openDelay:150,hideDelay:300,animationDuration:180,autostart:true,blockFullscreen:true},pages:[{id:"main",items:[]}]})
+        property color background: "#1a1b26"
+        property color foreground: "#c0caf5"
+        property color accent: "#7aa2f7"
+        property string error: ""
+        function close() {}
+        function save(value) {}
+    }
+    Settings { id: settings; controller: controller }
+    Timer {
+        running: true; interval: 100
+        onTriggered: {
+            settings.showSettings();
+            settings.put(5, {kind:"command",name:"test",command:"true",icon:"application-x-executable"}, -1);
+            if (settings.itemAt(5).name !== "test") throw new Error("placement failed");
+            settings.put(8, settings.itemAt(5), 5);
+            if (settings.itemAt(5) !== null || settings.itemAt(8).name !== "test") throw new Error("move failed");
+            settings.remove(8);
+            if (settings.itemAt(8) !== null) throw new Error("remove failed");
+            console.log("SETTINGS_SMOKE_OK");
+            Qt.quit();
+        }
+    }
+}

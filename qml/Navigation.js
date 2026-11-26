@@ -1,0 +1,16 @@
+.pragma library
+function next(items, current, dx, dy, columns, rows) {
+    var visible = items.filter(i => i.column < columns && i.row < rows);
+    if (!visible.length) return -1;
+    if (current < 0 || !items[current]) return items.indexOf(visible[0]);
+    var origin = items[current], best = -1, score = Infinity;
+    for (var i = 0; i < items.length; ++i) {
+        var p = items[i];
+        if (p.column >= columns || p.row >= rows) continue;
+        var x = p.column - origin.column, y = p.row - origin.row;
+        if (x * dx + y * dy <= 0) continue;
+        var cost = Math.abs(dx ? y : x) * 10000 + Math.abs(dx ? x : y);
+        if (cost < score) { best = i; score = cost; }
+    }
+    return best < 0 ? current : best;
+}

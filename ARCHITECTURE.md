@@ -1,0 +1,97 @@
+# Архітектура
+
+## Компоненти
+
+- `qml/shell.qml`: стан програми, життєвий цикл Python-процесу, IPC, монітори,
+  запуск, тема, вибір іконок, окреме вікно налаштувань.
+- `qml/Sidebar.qml`: Layer Shell поверхня, input mask, анімація, hover timers,
+  фокус клавіатури, відображення розрідженої сітки, fullscreen guard.
+- `qml/Settings.qml`: три вкладки, незалежна JSON-чернетка, системний список,
+  внутрішній Drag/Drop, переміщення/обмін координат, форма параметрів.
+- `qml/Navigation.js`: чиста функція пошуку наступного зайнятого місця.
+- `scripts/backend.py`: стандартна бібліотека Python; JSON, перевірка даних,
+  атомарний запис, резервування, тема TOML, Hyprland integration, GIO launch.
+- `scripts/omarchy-sidebar`: старт/стоп та адресовані конкретному QML шляху IPC-команди.
+- `install.sh`, `uninstall.sh`: користувацьке встановлення та видалення.
+
+## Протокол
+
+Один довгоживучий Python-процес обмінюється JSON Lines через stdin/stdout.
+Запит: `{action: "load"|"save"|"launch", config: object|null}`.
+У save `config` — конфігурація; у launch — запис із desktopId.
+Відповідь: `{config, theme}` або `{error: string}`.
+`Process.write` подає запити, `SplitParser` читає цілі рядки.
+Один процес послідовно обробляє запити, уникаючи паралельних записів.
+Оновлення теми/конфігурації кожні 2 секунди; чернетка редактора не перезаписується.
+Зовнішній одночасний редактор JSON не захищається міжпроцесним lock: last writer wins.
+
+## Стан панелі
+
+`mode`: hidden / mouse / keyboard, `activeScreen`: ім’я монітора,
+`selected`: індекс запису у масиві items. Input mask прихованої поверхні
+залишає лише смугу активації. Сам прямокутник переміщується за праву межу.
+Overlay + ExclusionMode.Ignore не резервує простору. При закритті input mask
+одразу звужується; візуальна частина завершує анімацію.
+KeyboardFocus.Exclusive вмикається лише у клавіатурному режимі відповідного монітора.
+Hyprland.monitorFor(screen).activeWorkspace.hasFullscreen керує блокуванням.
+
+## JSON v1
+
+```json
+{
+  "version": 1,
+  "appearance": {"columns": 3, "rows": 12, "iconSize": 48, "spacing": 12,
+    "opacity": 0.95, "radius": 16, "autoTheme": true,
+    "background": "#1a1b26", "foreground": "#c0caf5", "accent": "#7aa2f7"},
+  "behavior": {"toggleKey": "SUPER + Z", "settingsKey": "SUPER + SHIFT + Z",
+    "edgeWidth": 2, "edgeStart": 0, "edgeEnd": 100, "openDelay": 150,
+    "hideDelay": 300, "animationDuration": 180, "autostart": true,
+    "blockFullscreen": true},
+  "pages": [{"id": "main", "items": [
+    {"kind": "desktop", "desktopId": "org.example.App", "name": "App",
+     "icon": "org.example.App", "row": 1, "column": 2},
+    {"kind": "command", "name": "Script", "command": "~/bin/task",
+     "icon": "utilities-terminal", "row": 4, "column": 0}
+  ]}]
+}
+```
+
+Координати незалежні від індексу. Колізії координат відхиляються.
+Позамежні записи зберігаються для повернення після збільшення сітки.
+Невідома версія/пошкоджений JSON не перезаписуються типовими даними.
+Тимчасовий файл створюється у тому самому каталозі з mode 0600, fsync і os.replace.
+Для наступних сторінок потрібна явна міграція/розширення validate та активний pageId.
+
+## Інтеграція
+
+Lua: `dofile` окремого файла з o.bind і o.launch_on_start.
+.conf: `source` окремого файла з bind та exec-once.
+Головний файл містить тільки позначений блок. Конфлікти перевіряються за modmask/key
+фактичного `hyprctl -j binds`, власні команди розпізнаються за omarchy-sidebar.
+Зміни в налаштуваннях переписують інтеграцію лише за наявності installed marker.
+Після reload перевіряються configerrors; помилки відкочують усі задіяні файли.
+Резервні копії не видаляються автоматично.
+
+## Запуск програм
+
+Список і desktopId надає Quickshell DesktopEntries. GIO запускає вихідний .desktop,
+знайдений за XDG_DATA_HOME, потім XDG_DATA_DIRS із пріоритетом першого входження.
+Враховано вкладені шляхи Desktop Entry ID. Це потрібно, бо Quickshell 0.3 execute()
+за документацією не обробляє Terminal і всі field codes.
+Власна команда запускається явно через sh, системний Exec не передається до sh.
+
+## Перевірені API
+
+Дата: 2026-11-26; локальна версія Quickshell 0.3.2, revision
+2b4501a282689792b62e94f3fb30d8f512324fe6 (Omarchy).
+Звірено офіційні документи серії 0.3 та встановлені .qmltypes.
+
+- [PanelWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/PanelWindow/)
+- [WlrLayershell](https://quickshell.org/docs/v0.3.0/types/Quickshell.Wayland/WlrLayershell/)
+- [Region](https://quickshell.org/docs/v0.3.0/types/Quickshell/Region/)
+- [DesktopEntry](https://quickshell.org/docs/v0.3.0/types/Quickshell/DesktopEntry/)
+- [IpcHandler](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/IpcHandler/)
+- [HyprlandWorkspace](https://quickshell.org/docs/v0.3.0/types/Quickshell.Hyprland/HyprlandWorkspace/)
+
+Lua інтеграція додатково звірена з локальними файлами користувача та
+/usr/share/omarchy/default/hypr. Це не заміняє живої перевірки на композиторі.

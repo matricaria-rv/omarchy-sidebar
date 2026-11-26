@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*.log
+*.bak*
+.env
+.env.*
+!.env.example
+config.json
+installed
+*.qslog

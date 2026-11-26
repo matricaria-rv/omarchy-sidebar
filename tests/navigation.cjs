@@ -1,0 +1,12 @@
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const ctx = {}; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(__dirname + '/../qml/Navigation.js', 'utf8').replace('.pragma library', ''), ctx);
+const items = [{row:0,column:0},{row:0,column:2},{row:4,column:2},{row:11,column:0}];
+assert.equal(ctx.next([], -1, 1, 0, 3, 12), -1);
+assert.equal(ctx.next(items, -1, 1, 0, 3, 12), 0);
+assert.equal(ctx.next(items, 0, 1, 0, 3, 12), 1);
+assert.equal(ctx.next(items, 1, 0, 1, 3, 12), 2);
+assert.equal(ctx.next(items, 2, 0, -1, 3, 12), 1);
+assert.equal(ctx.next(items, 0, -1, 0, 3, 12), 0);
+assert.equal(ctx.next(items, 0, 1, 0, 1, 12), 0);
+console.log('Navigation: 7 assertions passed');

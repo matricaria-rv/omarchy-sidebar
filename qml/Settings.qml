@@ -1,0 +1,200 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+
+FloatingWindow {
+    id: window
+    required property var controller
+    property var draft: null
+    property int cell: 0
+    property var dragged: null
+    property int draggedIndex: -1
+    property int revision: 0
+    visible: false
+    title: "Omarchy Sidebar — Налаштування"
+    implicitWidth: 980
+    implicitHeight: 760
+    color: window.controller.background
+    function showSettings() {
+        if (!window.controller.config) return;
+        draft = JSON.parse(JSON.stringify(window.controller.config));
+        window.controller.close();
+        visible = true;
+    }
+    function itemAt(index, currentRevision) {
+        if (!draft) return null;
+        return draft.pages[0].items.find(i => i.row === Math.floor(index / draft.appearance.columns) && i.column === index % draft.appearance.columns) || null;
+    }
+    function put(index, item, sourceIndex) {
+        var items = draft.pages[0].items;
+        var target = itemAt(index);
+        var source = sourceIndex >= 0 ? itemAt(sourceIndex) : null;
+        if (source === target && source) return;
+        if (source) {
+            let oldRow = source.row, oldColumn = source.column;
+            source.row = Math.floor(index / draft.appearance.columns); source.column = index % draft.appearance.columns;
+            if (target) { target.row = oldRow; target.column = oldColumn; }
+        } else {
+            if (target) items.splice(items.indexOf(target), 1);
+            let added = JSON.parse(JSON.stringify(item));
+            added.row = Math.floor(index / draft.appearance.columns); added.column = index % draft.appearance.columns;
+            items.push(added);
+        }
+        revision++;
+    }
+    function remove(index) {
+        var item = itemAt(index);
+        if (item) draft.pages[0].items.splice(draft.pages[0].items.indexOf(item), 1);
+        revision++;
+    }
+    ColumnLayout {
+        anchors.fill: parent; anchors.margins: 16
+        TabBar {
+            id: tabs; Layout.fillWidth: true
+            TabButton { text: "Програми" }
+            TabButton { text: "Зовнішній вигляд" }
+            TabButton { text: "Поведінка" }
+        }
+        StackLayout {
+            currentIndex: tabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
+            RowLayout {
+                ColumnLayout {
+                    Layout.preferredWidth: 320; Layout.fillHeight: true
+                    TextField { id: search; Layout.fillWidth: true; placeholderText: "Пошук програм…" }
+                    ListView {
+                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                        model: DesktopEntries.applications.values.filter(e => !e.noDisplay && e.name.toLowerCase().includes(search.text.toLowerCase())).sort((a,b) => a.name.localeCompare(b.name))
+                        delegate: Rectangle {
+                            id: appRow
+                            required property var modelData
+                            width: ListView.view.width; height: 48
+                            color: rowMouse.containsMouse ? "#334455" : "transparent"
+                            property var payload: ({kind: "desktop", desktopId: modelData.id, name: modelData.name, icon: modelData.icon})
+                            Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
+                                Image { width: 32; height: 32; source: Quickshell.iconPath(appRow.modelData.icon, "application-x-executable") }
+                                Label { width: 260; text: appRow.modelData.name; elide: Text.ElideRight; color: window.controller.foreground }
+                            }
+                            MouseArea {
+                                id: rowMouse; anchors.fill: parent; hoverEnabled: true
+                                drag.target: ghost
+                                onPressed: { window.dragged = appRow.payload; window.draggedIndex = -1; }
+                                onReleased: { ghost.Drag.drop(); ghost.x = 0; ghost.y = 0; }
+                                onDoubleClicked: window.put(window.cell, appRow.payload, -1)
+                            }
+                            Item { id: ghost; width: 32; height: 32; Drag.active: rowMouse.drag.active; Drag.hotSpot.x: 16; Drag.hotSpot.y: 16; Drag.keys: ["sidebar-item"] }
+                        }
+                    }
+                    Label { text: "Власна команда / скрипт"; color: window.controller.foreground }
+                    TextField { id: customName; placeholderText: "Назва"; Layout.fillWidth: true }
+                    TextField { id: customCommand; placeholderText: "Команда sh або шлях до скрипту"; Layout.fillWidth: true }
+                    TextField { id: customIcon; placeholderText: "Назва системної іконки (необов’язково)"; Layout.fillWidth: true }
+                    Button {
+                        text: "Додати у вибрану клітинку"; enabled: customName.text.trim() !== "" && customCommand.text.trim() !== ""
+                        onClicked: window.put(window.cell, {kind: "command", name: customName.text, command: customCommand.text, icon: customIcon.text || "application-x-executable"}, -1)
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    Label { text: "Перетягніть програму. Подвійний клік — додати. ПКМ — видалити."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.controller.foreground }
+                    ScrollView {
+                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                        Grid {
+                            columns: window.revision >= 0 && window.draft ? window.draft.appearance.columns : 3; spacing: 8
+                            Repeater {
+                                model: window.revision >= 0 && window.draft ? window.draft.appearance.columns * window.draft.appearance.rows : 0
+                                delegate: Rectangle {
+                                    id: gridCell
+                                    required property int index
+                                    property var entry: { return window.itemAt(index, window.revision); }
+                                    width: 72; height: 72; radius: 8
+                                    color: "#223344"; border.color: window.cell === index ? window.controller.accent : "#556677"
+                                    Image { anchors.centerIn: parent; width: 40; height: 40; visible: !!gridCell.entry; source: Quickshell.iconPath(gridCell.entry ? gridCell.entry.icon : "", "application-x-executable") }
+                                    MouseArea {
+                                        id: cellMouse; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                        drag.target: cellGhost
+                                        onPressed: mouse => {
+                                            window.cell = gridCell.index;
+                                            window.dragged = gridCell.entry; window.draggedIndex = gridCell.index;
+                                            if (mouse.button === Qt.RightButton) window.remove(gridCell.index);
+                                        }
+                                        onReleased: { cellGhost.Drag.drop(); cellGhost.x = 0; cellGhost.y = 0; }
+                                    }
+                                    Item { id: cellGhost; width: 40; height: 40; Drag.active: cellMouse.drag.active && !!window.dragged; Drag.keys: ["sidebar-item"]; Drag.hotSpot.x: 20; Drag.hotSpot.y: 20 }
+                                    DropArea { anchors.fill: parent; keys: ["sidebar-item"]; onDropped: drop => { if (window.dragged) { window.put(gridCell.index, window.dragged, window.draggedIndex); drop.acceptProposedAction(); } } }
+                                    ToolTip.visible: cellMouse.containsMouse && !!entry
+                                    ToolTip.text: entry ? entry.name : ""
+                                }
+                            }
+                        }
+                    }
+                    Button { text: "Видалити вибране"; onClicked: window.remove(window.cell) }
+                    Label { text: "Зменшення сітки зберігає іконки поза її межами."; color: window.controller.foreground }
+                }
+            }
+            ScrollView {
+                clip: true
+                ColumnLayout {
+                    width: window.width - 60
+                    Repeater {
+                        model: [{key:"columns",label:"Стовпчики",min:1,max:12},{key:"rows",label:"Рядки",min:1,max:40},{key:"iconSize",label:"Розмір іконок",min:16,max:128},{key:"spacing",label:"Відступи",min:0,max:48},{key:"radius",label:"Заокруглення",min:0,max:64}]
+                        delegate: RowLayout {
+                            id: formRow1
+                            required property var modelData
+                            Label { text: formRow1.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
+                            SpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; window.revision++; } }
+                        }
+                    }
+                    RowLayout {
+                        Label { text: "Непрозорість"; color: window.controller.foreground; Layout.preferredWidth: 210 }
+                        Slider { from: 0.1; to: 1; value: window.draft ? window.draft.appearance.opacity : 0.95; onMoved: window.draft.appearance.opacity = value }
+                    }
+                    CheckBox { text: "Кольори активної теми Omarchy"; checked: window.draft ? window.draft.appearance.autoTheme : true; onToggled: window.draft.appearance.autoTheme = checked }
+                    Repeater {
+                        model: [{key:"background",label:"Тло"},{key:"foreground",label:"Текст"},{key:"accent",label:"Акцент"}]
+                        delegate: RowLayout {
+                            id: formRow2
+                            required property var modelData
+                            Label { text: formRow2.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
+                            TextField { text: window.draft ? window.draft.appearance[formRow2.modelData.key] : ""; placeholderText: "#rrggbb"; onTextEdited: window.draft.appearance[formRow2.modelData.key] = text }
+                        }
+                    }
+                }
+            }
+            ScrollView {
+                clip: true
+                ColumnLayout {
+                    width: window.width - 60
+                    Repeater {
+                        model: [{key:"toggleKey",label:"Відкрити / закрити"},{key:"settingsKey",label:"Налаштування"}]
+                        delegate: RowLayout {
+                            id: formRow3
+                            required property var modelData
+                            Label { text: formRow3.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 250 }
+                            TextField { text: window.draft ? window.draft.behavior[formRow3.modelData.key] : ""; onTextEdited: window.draft.behavior[formRow3.modelData.key] = text }
+                        }
+                    }
+                    Label { text: "Формат: SUPER + SHIFT + Z. Конфліктні комбінації відхиляються."; color: window.controller.foreground }
+                    Repeater {
+                        model: [{key:"edgeWidth",label:"Ширина зони, px",min:1,max:24},{key:"edgeStart",label:"Початок зони, % висоти",min:0,max:99},{key:"edgeEnd",label:"Кінець зони, % висоти",min:1,max:100},{key:"openDelay",label:"Затримка відкриття, мс",min:0,max:3000},{key:"hideDelay",label:"Затримка приховування, мс",min:0,max:3000},{key:"animationDuration",label:"Анімація, мс",min:0,max:2000}]
+                        delegate: RowLayout {
+                            id: formRow4
+                            required property var modelData
+                            Label { text: formRow4.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 250 }
+                            SpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: window.draft.behavior[formRow4.modelData.key] = value }
+                        }
+                    }
+                    CheckBox { text: "Автозапуск"; checked: window.draft ? window.draft.behavior.autostart : true; onToggled: window.draft.behavior.autostart = checked }
+                    CheckBox { text: "Блокувати у повноекранному режимі"; checked: window.draft ? window.draft.behavior.blockFullscreen : true; onToggled: window.draft.behavior.blockFullscreen = checked }
+                }
+            }
+        }
+        Label { text: window.controller.error; visible: text !== ""; color: "#ff7777"; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        RowLayout {
+            Item { Layout.fillWidth: true }
+            Button { text: "Закрити"; onClicked: window.visible = false }
+            Button { text: "Зберегти"; onClicked: window.controller.save(window.draft) }
+        }
+    }
+}

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source_dir="$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)"
+case "${1:-start}" in
+  start) exec qs -n -p "$source_dir/qml" ;;
+  toggle|settings|hide|status) exec qs ipc -p "$source_dir/qml" call sidebar "$1" ;;
+  stop) exec qs kill -p "$source_dir/qml" ;;
+  *) echo 'Usage: omarchy-sidebar {start|toggle|settings|hide|status|stop}' >&2; exit 2 ;;
+esac
