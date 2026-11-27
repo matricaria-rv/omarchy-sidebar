@@ -251,11 +251,9 @@ def read_bindings():
     return binds
 
 
-def owned_binding(binding):
-    if binding.get('dispatcher') not in ('exec', 'execr'):
-        return False
+def owned_command_action(argument):
     try:
-        command = shlex.split(binding.get('arg', ''))
+        command = shlex.split(argument)
         for _ in range(4):
             if command[:1] == ['exec']:
                 command = command[1:]
@@ -269,44 +267,198 @@ def owned_binding(binding):
                 break
     except (ValueError, TypeError):
         return False
-    if len(command) != 2 or command[1] not in ('toggle', 'settings'):
+    if len(command) != 2 or command[1] not in ('toggle', 'settings', 'start'):
         return False
     executable = command[0].replace('${HOME}/', str(Path.home())+'/').replace('$HOME/', str(Path.home())+'/')
     if executable == 'omarchy-sidebar':
         executable = shutil.which(executable) or ''
     candidates = [Path.home()/'.local/bin/omarchy-sidebar', Path.home()/'.local/share/omarchy-sidebar/scripts/omarchy-sidebar',
                   Path(__file__).resolve().parent/'omarchy-sidebar']
-    return bool(executable) and any(Path(executable).expanduser().resolve() == p.resolve() for p in candidates)
+    if executable and any(Path(executable).expanduser().resolve() == p.resolve() for p in candidates):
+        return command[1]
+    return None
 
 
-def shortcut_collisions(shortcut, binds):
+LUA_LEGACY_DESCRIPTION = 'Omarchy Sidebar'
+LUA_STRING = r'"(?:[^"\\]|\\.)*"'
+LUA_BIND = re.compile(rf'o\.bind\(\s*({LUA_STRING})\s*,\s*({LUA_STRING})\s*,\s*({LUA_STRING})\s*\)')
+LUA_AUTOSTART = re.compile(rf'o\.launch_on_start\(\s*({LUA_STRING})\s*\)')
+LUA_SOURCE = re.compile(rf'\s*dofile\(\s*({LUA_STRING})\s*\)\s*')
+LUA_LONG_STRING_OPEN = re.compile(r'\[(=*)\[')
+
+
+def binding_description(action):
+    return f'Omarchy Sidebar [org.omarchy.Sidebar/{action}]'
+
+
+def shortcut_chord(shortcut):
     parts = normalize_shortcut(shortcut).split(' + ')
-    mask = sum(MODIFIERS[p] for p in parts[:-1])
+    return sum(MODIFIERS[part] for part in parts[:-1]), parts[-1]
+
+
+def binding_chord(binding):
+    mask, key = binding.get('modmask'), binding.get('key')
+    if type(mask) is not int or not isinstance(key, str):
+        return None
+    return mask, key.upper()
+
+
+def lua_code_position(text, position):
+    """Reject a marker hidden inside a Lua string/comment; no code is evaluated."""
+    index = 0
+    while index < position:
+        if text[index] in ('"', "'"):
+            quote = text[index]; index += 1
+            while index < len(text) and text[index] != quote:
+                index += 2 if text[index] == '\\' else 1
+            index += 1
+        else:
+            comment = text.startswith('--', index)
+            start = index + 2 if comment else index
+            long = LUA_LONG_STRING_OPEN.match(text, start)
+            if long:
+                closing = ']' + long[1] + ']'
+                end = text.find(closing, long.end())
+                if end < 0: return False
+                index = end + len(closing)
+            elif comment:
+                end = text.find('\n', index)
+                if end < 0: return False
+                index = end + 1
+            else:
+                index += 1
+        if index > position: return False
+    return index == position
+
+
+def managed_lua_records():
+    """Read only our declarative generated subset, never execute Lua or callback IDs.
+
+    IPC hides the callback body. Ownership needs an installed marker, the exact
+    configured include, stored keys, and launcher/action declarations in the owned file.
+    Any drift or additional executable Lua makes this evidence insufficient.
+    """
+    marker, generated, main = ROOT/'installed', ROOT/'hyprland.lua', CONFIG/'hypr/hyprland.lua'
+    if any(not path.is_file() or path.is_symlink() for path in (marker, generated, main)):
+        return {}
+    try:
+        config = validate(json.loads((ROOT/'config.json').read_text(encoding='utf-8')))
+        text = main.read_text(encoding='utf-8')
+        begin, end = '-- BEGIN omarchy-sidebar', '-- END omarchy-sidebar'
+        if text.count(begin) != 1 or text.count(end) != 1:
+            return {}
+        block = re.search(r'^' + re.escape(begin) + r'\n(.*?)^' + re.escape(end) + r'(?:\n|$)', text, re.M | re.S)
+        if not block or not lua_code_position(text, block.start()):
+            return {}
+        source = LUA_SOURCE.fullmatch(block[1])
+        if not source or Path(json.loads(source[1])).resolve() != generated.resolve():
+            return {}
+        records, actions, autostart = {}, set(), False
+        keys = dict(toggle=config['behavior']['toggleKey'], settings=config['behavior']['settingsKey'])
+        for raw in generated.read_text(encoding='utf-8').splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            if line.startswith('--'):
+                if re.match(r'--\s*\[=*\[', line): return {}
+                continue
+            bind, start = LUA_BIND.fullmatch(line), LUA_AUTOSTART.fullmatch(line)
+            if bind:
+                shortcut, description, command = (json.loads(value) for value in bind.groups())
+                action = owned_command_action(command)
+                if (action not in keys or action in actions or normalize_shortcut(shortcut) != keys[action]
+                        or description not in (LUA_LEGACY_DESCRIPTION, binding_description(action))):
+                    return {}
+                chord = shortcut_chord(shortcut)
+                if chord in records:
+                    return {}
+                actions.add(action)
+                records[chord] = dict(action=action, description=description)
+            elif start and not autostart and owned_command_action(json.loads(start[1])) == 'start':
+                autostart = True
+            else:
+                return {}
+        if actions != {'toggle', 'settings'}:
+            return {}
+        return records
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+
+
+def plain_global_lua_binding(binding):
+    if binding.get('dispatcher') != '__lua' or binding.get('submap', '') != '' or binding.get('keycode', 0) != 0:
+        return False
+    flags = ('locked', 'mouse', 'release', 'repeat', 'longPress', 'non_consuming',
+             'auto_consuming', 'catch_all', 'submap_universal', 'allow_input_capture')
+    # Hyprland 0.56.2 emits submap_universal as the STRING "false" in JSON.
+    return all(binding.get(flag, False) in (False, 0, 'false', '0') for flag in flags)
+
+
+def verified_lua_bindings(binds):
+    records = managed_lua_records()
+    verified = set()
+    for chord, record in records.items():
+        matches = [binding for binding in binds if binding_chord(binding) == chord]
+        if len(matches) != 1:
+            continue  # Two opaque callbacks on one chord cannot be attributed safely.
+        binding = matches[0]
+        if (plain_global_lua_binding(binding)
+                and binding.get('description') == record['description']):
+            verified.add((chord, record['description']))
+    # A partial pair is not enough evidence for opaque callbacks.
+    return verified if len(verified) == len(records) else set()
+
+
+def owned_binding(binding, lua_owners=None):
+    if binding.get('dispatcher') == '__lua':
+        if not isinstance(binding.get('description'), str):
+            return False
+        signature = (binding_chord(binding), binding.get('description'))
+        return bool(lua_owners) and plain_global_lua_binding(binding) and signature in lua_owners
+    if binding.get('dispatcher') not in ('exec', 'execr'):
+        return False
+    return owned_command_action(binding.get('arg', '')) in ('toggle', 'settings')
+
+
+def shortcut_collisions(shortcut, binds, lua_owners=None):
+    if lua_owners is None:
+        lua_owners = verified_lua_bindings(binds)
+    mask, key = shortcut_chord(shortcut)
     return [binding for binding in binds
             if binding.get('modmask') == mask
-            and str(binding.get('key', '')).upper() == parts[-1]
-            and not owned_binding(binding)]
+            and str(binding.get('key', '')).upper() == key
+            and not owned_binding(binding, lua_owners)]
 
 
-def available_shortcuts(binds):
+def available_shortcuts(binds, lua_owners=None):
+    if lua_owners is None:
+        lua_owners = verified_lua_bindings(binds)
     return [pair for pair in SHORTCUT_PAIRS
-            if all(not shortcut_collisions(shortcut, binds) for shortcut in pair)]
+            if all(not shortcut_collisions(shortcut, binds, lua_owners) for shortcut in pair)]
 
 
 def check_conflicts(config, binds=None):
     """Refuse collisions; never unbind or select replacements automatically."""
     if binds is None:
         binds = read_bindings()
+    lua_owners = verified_lua_bindings(binds)
     conflicts = []
+    opaque_conflict = False
     for name in ('toggleKey', 'settingsKey'):
         shortcut = config['behavior'][name]
-        for binding in shortcut_collisions(shortcut, binds):
+        for binding in shortcut_collisions(shortcut, binds, lua_owners):
             dispatcher = binding.get('dispatcher', 'unknown dispatcher')
             description = binding.get('description', '')
+            opaque_conflict = opaque_conflict or dispatcher == '__lua'
             conflicts.append(f'{shortcut}: {dispatcher} {binding.get("arg", "")} {description}'.strip())
     if conflicts:
         message = 'Shortcut conflict(s):\n  ' + '\n  '.join(conflicts)
-        pairs = available_shortcuts(binds)
+        if opaque_conflict:
+            message += ('\nOpaque Lua callback: ownership was not established from the installed marker, '
+                        'saved keys, managed include/commands, and unique global bindings. '
+                        f'Inspect {ROOT / "hyprland.lua"} before changing your shortcuts. '
+                        'Numeric callback IDs and descriptions alone are not proof.')
+        pairs = available_shortcuts(binds, lua_owners)
         if pairs:
             toggle, settings = pairs[0]
             message += ('\nAvailable candidate pair in current keysym bindings (no changes made):'
@@ -324,12 +476,13 @@ def preflight(config):
 
 def print_shortcuts():
     binds = read_bindings()
+    lua_owners = verified_lua_bindings(binds)
     for shortcut in ('SUPER + Z', 'SUPER + SHIFT + Z'):
-        collisions = shortcut_collisions(shortcut, binds)
+        collisions = shortcut_collisions(shortcut, binds, lua_owners)
         print(f'{shortcut}: ' + ('occupied' if collisions else 'available in current keysym bindings'))
         for binding in collisions:
             print(f'  {binding.get("dispatcher", "unknown dispatcher")} {binding.get("arg", "")}')
-    pairs = available_shortcuts(binds)
+    pairs = available_shortcuts(binds, lua_owners)
     for toggle, settings in pairs:
         print(f'Available pair: {toggle} / {settings}')
     if not pairs:
@@ -376,7 +529,7 @@ def _integrate(config, remove=False, check=True, persist=False):
         launcher = str(Path.home() / '.local/bin/omarchy-sidebar')
         # JSON string quoting is also valid Lua string quoting for normal paths.
         if lua:
-            lines = [f'o.bind({json.dumps(config["behavior"][key], ensure_ascii=False)}, "Omarchy Sidebar", {json.dumps(shlex_command(launcher, action), ensure_ascii=False)})'
+            lines = [f'o.bind({json.dumps(config["behavior"][key], ensure_ascii=False)}, {json.dumps(binding_description(action))}, {json.dumps(shlex_command(launcher, action), ensure_ascii=False)})'
                      for key, action in [('toggleKey', 'toggle'), ('settingsKey', 'settings')]]
             if config['behavior']['autostart']:
                 lines.append(f'o.launch_on_start({json.dumps(shlex_command(launcher, "start"), ensure_ascii=False)})')

@@ -1,0 +1,42 @@
+[
+  {
+    "locked": false,
+    "mouse": false,
+    "release": false,
+    "repeat": false,
+    "longPress": false,
+    "non_consuming": false,
+    "auto_consuming": false,
+    "has_description": true,
+    "modmask": 72,
+    "submap": "",
+    "submap_universal": "false",
+    "key": "Z",
+    "keycode": 0,
+    "catch_all": false,
+    "description": "Omarchy Sidebar",
+    "allow_input_capture": false,
+    "dispatcher": "__lua",
+    "arg": "23"
+  },
+  {
+    "locked": false,
+    "mouse": false,
+    "release": false,
+    "repeat": false,
+    "longPress": false,
+    "non_consuming": false,
+    "auto_consuming": false,
+    "has_description": true,
+    "modmask": 73,
+    "submap": "",
+    "submap_universal": "false",
+    "key": "Z",
+    "keycode": 0,
+    "catch_all": false,
+    "description": "Omarchy Sidebar",
+    "allow_input_capture": false,
+    "dispatcher": "__lua",
+    "arg": "39"
+  }
+]

@@ -113,6 +113,20 @@ read_bindings читає live Hyprland, власні команди розпіз
 Сторонні команди й workspace bindings не ігноруються. Keycode bindings потребують
 ручного зіставлення. Немає unbind чи мовчазного автоматичного вибору заміни.
 
+У Hyprland 0.56.2 o.bind через hl.dsp.exec_cmd створює Lua callback: у binds видно
+dispatcher=__lua та arg=індекс у Lua registry, а не shell-команду. Індекс змінний.
+managed_lua_records читає installed marker, старий JSON, рівно одне позначене dofile
+у користувацькому hyprland.lua та контрольований декларативний формат власного файла.
+Перевіряються обидві збережені клавіші, точні launcher/action і описи; сторонній Lua
+у generated-файлі або закоментоване підключення не приймаються. Lua не виконується.
+verified_lua_bindings додатково вимагає унікальну повну пару глобальних прив’язок
+без нестандартних flags. Дублі, відсутні файли або розбіжності залишаються конфліктами.
+Нові описи містять org.omarchy.Sidebar/toggle або /settings; старий Omarchy Sidebar
+приймається лише з тим самим набором доказів. Callback ID не є доказом власника.
+Це звірення походження за файлами й IPC, а не читання тіла callback: IPC його не
+розкриває, тож довільні динамічні зміни Lua неможливо повністю автентифікувати.
+Registry callbacks не викликаються й не аналізуються через debug/eval.
+
 Зміна toggleKey/settingsKey/autostart оновлює інтеграцію з rollback JSON і marker;
 інші налаштування не викликають hyprctl reload. uninstall зупиняє supervisor і прибирає
 лише власні файли/позначений блок, залишаючи конфіг, журнали й backup.
@@ -127,6 +141,9 @@ plugins/bar/Bar.qml та default/hypr/helpers.lua (лише читання).
 - [Layer Shell exclusive zone](https://wayland.app/protocols/wlr-layer-shell-unstable-v1)
 - [Quickshell global](https://quickshell.org/docs/v0.3.0/types/Quickshell/Quickshell/)
 - [systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)
+- [Hyprland v0.56.2: hl.bind та registry reference](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/config/lua/bindings/LuaBindingsToplevel.cpp)
+- [Hyprland v0.56.2: exec_cmd closure](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/config/lua/bindings/LuaBindingsDispatchers.cpp)
+- [Hyprland v0.56.2: формат binds JSON](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/debug/HyprCtl.cpp)
 
 Автотести не замінюють графічне приймання; результати — VALIDATION.md,
 ручний сценарій та причини невизначеності — V0_2_TESTING.md.
