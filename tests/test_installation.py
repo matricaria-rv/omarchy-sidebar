@@ -33,10 +33,12 @@ class InstallationTests(unittest.TestCase):
         return subprocess.run([str(PROJECT/'install.sh'), *arguments], capture_output=True, text=True, env=env)
 
     def test_conflict_message_describes_dispatcher_and_safe_candidates(self):
+        config = b.validate(b.DEFAULT)
+        config['behavior'].update(toggleKey='SUPER + Z', settingsKey='SUPER + SHIFT + Z')
         bindings=[dict(modmask=64,key='z',dispatcher='workspace',arg='23'),
                   dict(modmask=65,key='z',dispatcher='workspace',arg='24')]
         with self.assertRaises(RuntimeError) as context:
-            b.check_conflicts(b.DEFAULT, bindings)
+            b.check_conflicts(config, bindings)
         message=str(context.exception)
         self.assertIn('workspace 23', message)
         self.assertIn('workspace 24', message)
@@ -62,6 +64,13 @@ class InstallationTests(unittest.TestCase):
         result=self.run_install('--suggest-shortcuts')
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertIn('Available pair',result.stdout)
+        self.assertFalse(b.ROOT.exists())
+        self.assertFalse((Path(self.temp.name)/'.local/bin/omarchy-sidebar').exists())
+
+    def test_no_integrate_does_not_allow_shortcut_overrides_to_desynchronize_files(self):
+        result=self.run_install('--no-integrate', '--settings-key', 'SUPER + ALT + F10')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('omit --no-integrate', result.stderr)
         self.assertFalse(b.ROOT.exists())
         self.assertFalse((Path(self.temp.name)/'.local/bin/omarchy-sidebar').exists())
 
@@ -95,7 +104,7 @@ class InstallationTests(unittest.TestCase):
         script=home/'.local/share/omarchy-sidebar/scripts/omarchy-sidebar'
         script.parent.mkdir(parents=True);script.write_text('# old partial install\n')
         link=home/'.local/bin/omarchy-sidebar';link.parent.mkdir(parents=True);link.symlink_to(script)
-        result=self.run_install(binds=[dict(modmask=64,key='z',dispatcher='workspace',arg='23')])
+        result=self.run_install(binds=[dict(modmask=72,key='z',dispatcher='workspace',arg='23')])
         self.assertNotEqual(result.returncode,0)
         self.assertEqual(script.read_text(),'# old partial install\n')
         self.assertTrue(link.is_symlink())

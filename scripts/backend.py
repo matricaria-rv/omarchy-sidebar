@@ -21,7 +21,7 @@ ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True},
-    'behavior': {'toggleKey': 'SUPER + Z', 'settingsKey': 'SUPER + SHIFT + Z',
+    'behavior': {'toggleKey': 'SUPER + ALT + Z', 'settingsKey': 'SUPER + ALT + F10',
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
     'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True},
     'pages': [{'id': 'main', 'items': []}]}
@@ -235,7 +235,7 @@ def theme():
 
 
 SHORTCUT_PAIRS = [
-    ('SUPER + ALT + Z', 'SUPER + ALT + SHIFT + Z'),
+    ('SUPER + ALT + Z', 'SUPER + ALT + F10'),
     ('SUPER + CTRL + SHIFT + Z', 'SUPER + CTRL + ALT + SHIFT + Z'),
     ('SUPER + ALT + F12', 'SUPER + ALT + SHIFT + F12'),
 ]
@@ -282,6 +282,7 @@ def owned_command_action(argument):
 LUA_LEGACY_DESCRIPTION = 'Omarchy Sidebar'
 LUA_STRING = r'"(?:[^"\\]|\\.)*"'
 LUA_BIND = re.compile(rf'o\.bind\(\s*({LUA_STRING})\s*,\s*({LUA_STRING})\s*,\s*({LUA_STRING})\s*\)')
+LUA_NATIVE_BIND = re.compile(rf'hl\.bind\(\s*({LUA_STRING})\s*,\s*hl\.dsp\.exec_cmd\(\s*({LUA_STRING})\s*\)\s*,\s*\{{\s*description\s*=\s*({LUA_STRING})\s*\}}\s*\)')
 LUA_AUTOSTART = re.compile(rf'o\.launch_on_start\(\s*({LUA_STRING})\s*\)')
 LUA_SOURCE = re.compile(rf'\s*dofile\(\s*({LUA_STRING})\s*\)\s*')
 LUA_LONG_STRING_OPEN = re.compile(r'\[(=*)\[')
@@ -362,9 +363,12 @@ def managed_lua_records():
             if line.startswith('--'):
                 if re.match(r'--\s*\[=*\[', line): return {}
                 continue
-            bind, start = LUA_BIND.fullmatch(line), LUA_AUTOSTART.fullmatch(line)
-            if bind:
-                shortcut, description, command = (json.loads(value) for value in bind.groups())
+            legacy, native, start = LUA_BIND.fullmatch(line), LUA_NATIVE_BIND.fullmatch(line), LUA_AUTOSTART.fullmatch(line)
+            if legacy or native:
+                if legacy:
+                    shortcut, description, command = (json.loads(value) for value in legacy.groups())
+                else:
+                    shortcut, command, description = (json.loads(value) for value in native.groups())
                 action = owned_command_action(command)
                 if (action not in keys or action in actions or normalize_shortcut(shortcut) != keys[action]
                         or description not in (LUA_LEGACY_DESCRIPTION, binding_description(action))):
@@ -493,6 +497,9 @@ def check_conflicts(config, binds=None):
                         f'Inspect {ROOT / "hyprland.lua"} before changing your shortcuts. '
                         'Numeric callback IDs and descriptions alone are not proof.')
             message += '\nLua ownership evidence: '+json.dumps(lua_binding_report(binds), ensure_ascii=False)
+            message += ('\nIf you created a temporary binding with hyprctl eval, a normal hyprctl reload '
+                        'rebuilds bindings from saved files. Review any other temporary changes before '
+                        'reloading, then check hyprctl configerrors and retry; no unbind was performed.')
         pairs = available_shortcuts(binds, lua_owners)
         if pairs:
             toggle, settings = pairs[0]
@@ -518,7 +525,7 @@ def preflight(config):
 def print_shortcuts():
     binds = read_bindings()
     lua_owners = verified_lua_bindings(binds)
-    for shortcut in ('SUPER + Z', 'SUPER + SHIFT + Z'):
+    for shortcut in (DEFAULT['behavior']['toggleKey'], DEFAULT['behavior']['settingsKey']):
         collisions = shortcut_collisions(shortcut, binds, lua_owners)
         print(f'{shortcut}: ' + ('occupied' if collisions else 'available in current keysym bindings'))
         for binding in collisions:
@@ -570,7 +577,7 @@ def _integrate(config, remove=False, check=True, persist=False):
         launcher = str(Path.home() / '.local/bin/omarchy-sidebar')
         # JSON string quoting is also valid Lua string quoting for normal paths.
         if lua:
-            lines = [f'o.bind({json.dumps(config["behavior"][key], ensure_ascii=False)}, {json.dumps(binding_description(action))}, {json.dumps(shlex_command(launcher, action), ensure_ascii=False)})'
+            lines = [f'hl.bind({json.dumps(config["behavior"][key], ensure_ascii=False)}, hl.dsp.exec_cmd({json.dumps(shlex_command(launcher, action), ensure_ascii=False)}), {{ description = {json.dumps(binding_description(action))} }})'
                      for key, action in [('toggleKey', 'toggle'), ('settingsKey', 'settings')]]
             if config['behavior']['autostart']:
                 lines.append(f'o.launch_on_start({json.dumps(shlex_command(launcher, "start"), ensure_ascii=False)})')

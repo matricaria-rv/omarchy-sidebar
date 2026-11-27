@@ -106,7 +106,9 @@ install.sh перевіряє залежності й версії; install.py �
 Оновлення при активному керованому процесі відхиляється. Існуючі pins/комбінації
 не замінюються типовими, додається лише нове поле followBarStyle.
 
-Lua: окремий dofile з o.bind/o.launch_on_start; .conf: source з bind/exec-once.
+Lua: окремий dofile з hl.bind/hl.dsp.exec_cmd та o.launch_on_start;
+.conf: source з bind/exec-once. Типова пара нових інсталяцій — SUPER+ALT+Z/F10;
+під час оновлення збережені клавіші мають пріоритет над defaults.
 read_bindings читає live Hyprland, власні команди розпізнаються за нормалізованим
 точним executable/action: installed symlink, installed scripts, repo scripts, bare name
 через PATH, контрольовані exec/sh/uwsm обгортки. Description не є доказом ownership.
@@ -126,6 +128,12 @@ verified_lua_bindings додатково вимагає унікальну по�
 Це звірення походження за файлами й IPC, а не читання тіла callback: IPC його не
 розкриває, тож довільні динамічні зміни Lua неможливо повністю автентифікувати.
 Registry callbacks не викликаються й не аналізуються через debug/eval.
+Декларативний reader підтримує старий o.bind та новий точний формат
+hl.bind(key, hl.dsp.exec_cmd(command), { description = label }); довільні callback
+чи додаткові опції не приймаються як доказ. Зміна ключів використовує старий JSON
+для розпізнавання старої live-пари, після чого інтеграція й новий JSON зберігаються
+однією транзакцією. --no-integrate з overrides клавіш заборонено, щоб не роз’єднати
+збережені ключі й декларації. Новий include залишається єдиним після перевстановлення.
 lua_binding_report доступний у doctor та повідомленні про opaque conflict:
 показує успішність доказів за файлами, очікувані дії/клавіші й кількість активних
 збігів. Відсутність доказів не обходиться через --no-integrate або allowlist ID.

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import unittest
 from unittest.mock import patch
 
@@ -30,9 +31,10 @@ class LuaBindingTests(unittest.TestCase):
         b.integrate(self.config_data, check=False)
         self.generated = b.ROOT/'hyprland.lua'
         # This is the exact legacy file format produced by v0.1/v0.2 before this fix.
-        content = self.generated.read_text()
-        for action in ('toggle','settings'):
-            content = content.replace(b.binding_description(action), b.LUA_LEGACY_DESCRIPTION)
+        content = '\n'.join(f'o.bind({json.dumps(self.config_data["behavior"][key])}, "Omarchy Sidebar", '
+                            f'{json.dumps(b.shlex_command(str(Path.home()/".local/bin/omarchy-sidebar"), action))})'
+                            for key, action in (('toggleKey','toggle'),('settingsKey','settings')))
+        content += '\no.launch_on_start('+json.dumps(b.shlex_command(str(Path.home()/'.local/bin/omarchy-sidebar'), 'start'))+')\n'
         self.generated.write_text(content)
         self.files = [self.main, self.generated, b.ROOT/'config.json', b.ROOT/'installed']
 
@@ -136,6 +138,92 @@ class LuaBindingTests(unittest.TestCase):
         b.check_conflicts(self.config_data,self.binds)
         self.binds[0]['description']=b.binding_description('settings')
         with self.assertRaises(RuntimeError): b.check_conflicts(self.config_data,self.binds)
+
+    def test_native_registration_is_recognized_without_callback_id_identity(self):
+        b.integrate(self.config_data, check=False)
+        for action, binding in zip(('toggle', 'settings'), self.binds):
+            binding['description'] = b.binding_description(action)
+            binding['arg'] = '123456'
+        self.assertIn('hl.bind(', self.generated.read_text())
+        self.assertNotIn('o.bind(', self.generated.read_text())
+        b.check_conflicts(self.config_data, self.binds)
+        original = self.generated.read_text()
+        for modified in (original.replace('hl.dsp.exec_cmd', 'hl.dsp.other'),
+                         original.replace('description = ', 'locked = true, description = ')):
+            self.generated.write_text(modified)
+            with self.assertRaises(RuntimeError): b.check_conflicts(self.config_data, self.binds)
+
+    def test_f10_migration_persists_after_fresh_lua_load_and_reinstallation(self):
+        if not shutil.which('lua'): self.skipTest('Lua interpreter required for persisted config execution')
+        self.main.write_text(self.main.read_text() + '\nhl.bind("SUPER + ALT + F11", hl.dsp.exec_cmd("foreign-app"), {description="foreign"})\n')
+        foreign = dict(modmask=72, key='F11', dispatcher='exec', arg='foreign-app')
+        fake_bin = Path(self.temp.name)/'bin'; fake_bin.mkdir()
+        live = Path(self.temp.name)/'live.json'; live.write_text(json.dumps(self.binds + [foreign]))
+        # A fresh Lua state executes the persisted main/include, like a compositor restart.
+        probe = Path(self.temp.name)/'probe.lua'
+        probe.write_text('''hl = {dsp = {}}
+function hl.dsp.exec_cmd(command) return {command = command} end
+function hl.bind(keys, dispatcher, options)
+    assert(type(dispatcher.command) == "string")
+    io.write(keys .. "\\t" .. options.description .. "\\t" .. dispatcher.command .. "\\n")
+end
+o = {launch_on_start = function(command) end}
+dofile(''' + json.dumps(str(self.main)) + ')\n')
+        fake = fake_bin/'hyprctl'
+        fake.write_text('''#!/usr/bin/python3
+import json, subprocess, sys
+from pathlib import Path
+live = Path(''' + repr(str(live)) + ''')
+args = sys.argv[1:]
+if args == ['-j', 'binds']: print(live.read_text())
+elif args == ['-j', 'getoption', 'input:kb_options']: print(json.dumps({'str':'grp:alt_shift_toggle'}))
+elif args == ['reload']:
+    result = subprocess.run(['lua', ''' + repr(str(probe)) + '''], check=True, capture_output=True, text=True)
+    bindings = []
+    for index, line in enumerate(result.stdout.splitlines()):
+        keys, description, command = line.split('\\t')
+        parts = keys.split(' + ')
+        mask = sum({'SUPER':64,'ALT':8,'CTRL':4,'SHIFT':1}[part] for part in parts[:-1])
+        if description == 'foreign':
+            bindings.append(dict(modmask=mask,key=parts[-1],dispatcher='exec',arg=command))
+        else:
+            bindings.append(dict(modmask=mask,key=parts[-1],description=description,dispatcher='__lua',arg=str(index+100)))
+    live.write_text(json.dumps(bindings))
+    print('ok')
+elif args != ['configerrors']: sys.exit(1)
+''')
+        fake.chmod(0o755)
+        env = dict(os.environ, HOME=self.temp.name, XDG_CONFIG_HOME=str(self.config), PATH=str(fake_bin)+os.pathsep+os.environ['PATH'])
+        expected = copy.deepcopy(self.config_data)
+        expected['behavior']['settingsKey'] = 'SUPER + ALT + F10'
+        commands = ([str(PROJECT/'install.sh'), '--toggle-key', 'SUPER + ALT + Z', '--settings-key', 'SUPER + ALT + F10'],
+                    [str(PROJECT/'install.sh')])
+        for command in commands:
+            result = subprocess.run(command, env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(b.load(), expected)
+            self.assertEqual(self.main.read_text().count('-- BEGIN omarchy-sidebar'), 1)
+            self.assertIn('foreign-app', self.main.read_text())
+            self.assertNotIn('SUPER + ALT + SHIFT + Z', self.generated.read_text())
+            self.assertIn('hl.bind("SUPER + ALT + F10", hl.dsp.exec_cmd(', self.generated.read_text())
+            self.assertNotIn('unbind', self.generated.read_text())
+            current = json.loads(live.read_text())
+            self.assertIn(foreign, current)
+            self.assertEqual({(entry['modmask'], entry['key']) for entry in current}, {(72,'Z'),(72,'F10'),(72,'F11')})
+            b.check_conflicts(expected, current)
+            saved_json = (b.ROOT/'config.json').read_bytes()
+            # Rebuild all bindings solely from files before the next installation.
+            subprocess.run([str(fake), 'reload'], env=env, check=True, capture_output=True)
+        self.assertEqual((b.ROOT/'config.json').read_bytes(), saved_json)
+        self.assertTrue(list(b.ROOT.glob('config.json.bak.*')))
+
+    def test_unproven_temporary_f10_callback_is_not_silently_replaced(self):
+        proposed = copy.deepcopy(self.config_data)
+        proposed['behavior']['settingsKey'] = 'SUPER + ALT + F10'
+        temporary = dict(modmask=72, key='F10', dispatcher='__lua', arg='99', description='')
+        before = self.snapshot()
+        with self.assertRaises(RuntimeError): b.check_conflicts(proposed, self.binds+[temporary])
+        self.assertEqual(self.snapshot(), before)
 
     def test_repeated_real_installer_with_lua_bindings_keeps_keys_pins_and_settings(self):
         fake_bin=Path(self.temp.name)/'bin';fake_bin.mkdir()

@@ -38,7 +38,8 @@ class AuditTests(unittest.TestCase):
 
     def test_conflict_requires_exact_owned_command(self):
         for arg in ['echo omarchy-sidebar', '/other/omarchy-sidebar toggle', '"broken']:
-            bind = dict(modmask=64, key='z', dispatcher='exec', arg=arg)
+            mask, key = b.shortcut_chord(b.DEFAULT['behavior']['toggleKey'])
+            bind = dict(modmask=mask, key=key, dispatcher='exec', arg=arg)
             with self.subTest(arg=arg), patch.object(b.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, json.dumps([bind]), '')):
                 with self.assertRaises(RuntimeError): b.check_conflicts(b.DEFAULT)
         bind['arg'] = b.shlex_command(str(Path.home()/'.local/bin/omarchy-sidebar'), 'toggle')

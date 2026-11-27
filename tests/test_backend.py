@@ -70,7 +70,8 @@ class BackendTests(unittest.TestCase):
                 main.unlink()
 
     def test_conflict_detection(self):
-        conflict = subprocess.CompletedProcess([], 0, json.dumps([{'modmask':64,'key':'z','arg':'other-app'}]), '')
+        mask, key = b.shortcut_chord(b.DEFAULT['behavior']['toggleKey'])
+        conflict = subprocess.CompletedProcess([], 0, json.dumps([{'modmask':mask,'key':key,'arg':'other-app'}]), '')
         with patch.object(b.subprocess, 'run', return_value=conflict):
             with self.assertRaises(RuntimeError): b.check_conflicts(b.DEFAULT)
 

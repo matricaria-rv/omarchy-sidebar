@@ -31,6 +31,9 @@ def remove_path(path):
 
 
 def install(project, integrate=True, toggle_key=None, settings_key=None):
+    if not integrate and (toggle_key is not None or settings_key is not None):
+        raise RuntimeError('Shortcut overrides require Hyprland integration; omit --no-integrate. '
+                           'Saving keys without updating their bindings would break ownership checks.')
     app = Path.home() / '.local/share/omarchy-sidebar'
     launcher = Path.home() / '.local/bin/omarchy-sidebar'
     target = app / 'scripts/omarchy-sidebar'
