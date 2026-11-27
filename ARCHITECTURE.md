@@ -12,7 +12,10 @@
 - `scripts/backend.py`: стандартна бібліотека Python; JSON, перевірка даних,
   атомарний запис, резервування, тема TOML, Hyprland integration, GIO launch.
 - `scripts/omarchy-sidebar`: старт/стоп та адресовані конкретному QML шляху IPC-команди.
-- `install.sh`, `uninstall.sh`: користувацьке встановлення та видалення.
+- `qml/BackendProcess.qml`: спільний production Process із Quickshell.shellPath("../scripts/backend.py").
+- `install.sh`: аргументи, залежності та перевірка версій; `scripts/install.py`:
+  preflight, staging/snapshot, інтеграція та запис JSON, публікація запускника останньою дією,
+  rollback коду/конфігів/запускника при помилці. `uninstall.sh`: користувацьке видалення.
 
 ## Протокол
 
@@ -103,3 +106,24 @@ Lua: `dofile` окремого файла з o.bind і o.launch_on_start.
 
 Lua інтеграція додатково звірена з локальними файлами користувача та
 /usr/share/omarchy/default/hypr. Це не заміняє живої перевірки на композиторі.
+
+## Виправлення шляхів і встановлення 2026-11-27
+
+Qt.resolvedUrl для файла за межами QML root не використовується: Quickshell може
+замінити такий URL на qrc:/qs-blackhole. Quickshell.shellPath повертає справжній
+файловий шлях із sibling scripts для репозиторію й встановленої копії.
+Smoke-тест копіює саме BackendProcess.qml, а не повторює спосіб формування шляху.
+
+Root shell.qml задає //@ pragma AppId org.omarchy.Sidebar. ShellId не змінюється:
+IPC і -n лишаються прив’язаними до шляху конфігурації. AppId не гарантує справність
+системного D-Bus/portal, їхні попередження потребують окремої живої перевірки.
+
+read_bindings читає hyprctl -j binds; check_conflicts показує всі колізії з dispatcher/arg.
+available_shortcuts пропонує пари з перевіреного snapshot, не вибираючи їх автоматично.
+install.sh --suggest-shortcuts є read-only, --toggle-key/--settings-key — явний вибір
+користувача. Обрана конфігурація перевіряється до зміни файлів і повторно при інтеграції.
+Backup коду створюється після успішного встановлення; на відмові повертаються snapshots.
+Після успішного --no-integrate наявна інтеграція лишається такою, як була.
+
+API звірено повторно: [Quickshell.shellPath/shellDir](https://quickshell.org/docs/v0.3.0/types/Quickshell/Quickshell/)
+та [AppId pragma](https://quickshell.org/docs/v0.3.2/guide/advanced/).

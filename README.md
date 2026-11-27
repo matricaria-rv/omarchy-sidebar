@@ -11,6 +11,7 @@ Quickshell/QML малює панель праворуч, Python зі станд�
 середовище розробки не має доступу до Wayland/Hyprland сокетів.
 Приватний репозиторій [romahkyc-spec/omarchy-sidebar](https://github.com/romahkyc-spec/omarchy-sidebar)
 опубліковано користувачем; доступ ChatGPT надано за його повідомленням.
+Виправлення першого реального тесту: [RETEST.md](RETEST.md).
 Повторний аудит: [AUDIT.md](AUDIT.md). Почніть із [FIRST_RUN.md](FIRST_RUN.md):
 перший запуск без інтеграції, перевірка UI, потім гарячі клавіші й автозапуск.
 
@@ -41,11 +42,16 @@ cd ~/omarchy-sidebar
 при помилці повертає попередні файли. Перед змінами створює `.bak.<timestamp>`.
 Для повноцінної інтеграції запускайте встановлення з термінала активної сесії Hyprland.
 Повторне встановлення не дублює блок інтеграції. Перед оновленням зупиняйте панель.
-Прапорці `--install-deps --no-integrate` можна поєднати. Preflight відбувається до
+Прапорці `--install-deps --no-integrate` можна поєднати.
+За конфлікту запустіть `./install.sh --suggest-shortcuts`, потім явно задайте
+`--toggle-key 'SUPER + ALT + Z' --settings-key 'SUPER + ALT + SHIFT + Z'`,
+якщо жива перевірка підтвердила доступність цієї пари. Існуючі комбінації не перевизначаються. Preflight відбувається до
 копіювання коду; перевіряються Python 3.11+ і Quickshell 0.3.x. Чужі запускники,
 зокрема зламані symlink, не замінюються. Головний конфіг Hyprland із symlink
 потребує ручної інтеграції; для пробного запуску використайте --no-integrate.
 Цей прапорець не видаляє інтеграцію, якщо ви вже вмикали її раніше.
+Код і запускник встановлюються транзакцією scripts/install.py: при помилці
+повертаються попередні файли; для нового встановлення symlink публікується останнім.
 
 ## Використання
 
@@ -141,3 +147,7 @@ git push origin main
 і [проєкти ChatGPT](https://help.openai.com/en/articles/10169521-using-projects-in-chatgpt).
 
 Докладні вимоги: [PROJECT_SPEC.md](PROJECT_SPEC.md); компоненти: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+Backend запускається через Quickshell.shellPath, незалежно від CWD і QML URL.
+AppId панелі — org.omarchy.Sidebar. Повторний start із -n не замінює stop → start
+для перезапуску процесу, який уже працює з помилкою. Деталі — RETEST.md.

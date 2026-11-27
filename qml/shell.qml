@@ -1,3 +1,4 @@
+//@ pragma AppId org.omarchy.Sidebar
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
@@ -51,10 +52,8 @@ ShellRoot {
         } else Quickshell.execDetached(["/bin/sh", "-c", item.command]);
         close();
     }
-    Process {
+    BackendProcess {
         id: backend
-        command: ["python3", decodeURIComponent(Qt.resolvedUrl("../scripts/backend.py").toString().replace("file://", ""))]
-        stdinEnabled: true
         running: true
         onStarted: { app.refreshing = false; app.request("load", null); }
         onExited: (exitCode, exitStatus) => {

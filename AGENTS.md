@@ -4,7 +4,7 @@
 
 Це Omarchy Sidebar v0.1: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
-VALIDATION.md, AUDIT.md, FIRST_RUN.md і ROADMAP.md. Основна документація українською, код та файли англійською.
+VALIDATION.md, AUDIT.md, FIRST_RUN.md, RETEST.md і ROADMAP.md. Основна документація українською, код та файли англійською.
 Не замінюйте Quickshell іншою технологією без прямої вказівки користувача.
 
 ## Інваріанти
@@ -43,3 +43,8 @@ scripts/smoke-settings.sh; для протоколу QML↔Python — scripts/sm
 offscreen smoke з роботою Wayland input mask чи справжніми подіями Drag/Drop.
 Стан GitHub: приватний репозиторій опубліковано користувачем і надано доступ ChatGPT;
 не запускайте repo create повторно. Результат push кожного нового коміту перевіряйте окремо.
+
+Для зовнішнього Python-компонента використовуйте BackendProcess.qml і Quickshell.shellPath,
+не Qt.resolvedUrl: зовнішні QML URL можуть бути qs-blackhole. Smoke має використовувати
+production-компонент. Не публікуйте новий запускник до завершення транзакції встановлення.
+Типові конфліктні hotkeys не замінюйте мовчки; пропонуйте live-перевірені пари та явні прапорці.

@@ -141,26 +141,89 @@ def theme():
             else DEFAULT['appearance'][k] for k in ('background', 'foreground', 'accent')}
 
 
-def check_conflicts(config):
-    """Refuse collisions; never silently unbind another application."""
+SHORTCUT_PAIRS = [
+    ('SUPER + ALT + Z', 'SUPER + ALT + SHIFT + Z'),
+    ('SUPER + CTRL + SHIFT + Z', 'SUPER + CTRL + ALT + SHIFT + Z'),
+    ('SUPER + ALT + F12', 'SUPER + ALT + SHIFT + F12'),
+]
+
+
+def read_bindings():
     proc = subprocess.run(['hyprctl', '-j', 'binds'], capture_output=True, text=True, timeout=5)
     if proc.returncode:
-        raise RuntimeError('Cannot inspect Hyprland bindings; run integration inside an accessible Hyprland session')
+        raise RuntimeError('Cannot inspect active Hyprland bindings. Run inside your Hyprland session: hyprctl -j binds')
     binds = json.loads(proc.stdout)
+    if not isinstance(binds, list) or any(not isinstance(binding, dict) for binding in binds):
+        raise ValueError('Invalid response from hyprctl -j binds')
+    return binds
+
+
+def owned_binding(binding):
+    try:
+        command = shlex.split(binding.get('arg', ''))
+    except ValueError:
+        return False
+    return (binding.get('dispatcher') == 'exec' and len(command) == 2
+            and command[0] == str(Path.home() / '.local/bin/omarchy-sidebar')
+            and command[1] in ('toggle', 'settings'))
+
+
+def shortcut_collisions(shortcut, binds):
+    parts = normalize_shortcut(shortcut).split(' + ')
+    mask = sum(MODIFIERS[p] for p in parts[:-1])
+    return [binding for binding in binds
+            if binding.get('modmask') == mask
+            and str(binding.get('key', '')).upper() == parts[-1]
+            and not owned_binding(binding)]
+
+
+def available_shortcuts(binds):
+    return [pair for pair in SHORTCUT_PAIRS
+            if all(not shortcut_collisions(shortcut, binds) for shortcut in pair)]
+
+
+def check_conflicts(config, binds=None):
+    """Refuse collisions; never unbind or select replacements automatically."""
+    if binds is None:
+        binds = read_bindings()
+    conflicts = []
     for name in ('toggleKey', 'settingsKey'):
-        parts = normalize_shortcut(config['behavior'][name]).split(' + ')
-        mask = sum(MODIFIERS[p] for p in parts[:-1])
-        for binding in binds:
-            if binding.get('modmask') == mask and str(binding.get('key', '')).upper() == parts[-1]:
-                try:
-                    command = shlex.split(binding.get('arg', ''))
-                except ValueError:
-                    command = []
-                owned = (binding.get('dispatcher') == 'exec' and len(command) == 2
-                         and command[0] == str(Path.home() / '.local/bin/omarchy-sidebar')
-                         and command[1] in ('toggle', 'settings'))
-                if not owned:
-                    raise RuntimeError(f'Shortcut conflict: {config["behavior"][name]}: {binding.get("arg", "")}')
+        shortcut = config['behavior'][name]
+        for binding in shortcut_collisions(shortcut, binds):
+            dispatcher = binding.get('dispatcher', 'unknown dispatcher')
+            description = binding.get('description', '')
+            conflicts.append(f'{shortcut}: {dispatcher} {binding.get("arg", "")} {description}'.strip())
+    if conflicts:
+        message = 'Shortcut conflict(s):\n  ' + '\n  '.join(conflicts)
+        pairs = available_shortcuts(binds)
+        if pairs:
+            toggle, settings = pairs[0]
+            message += ('\nAvailable candidate pair in current keysym bindings (no changes made):'
+                        f'\n  ./install.sh --toggle-key "{toggle}" --settings-key "{settings}"')
+        message += '\nUse ./install.sh --suggest-shortcuts to inspect alternatives, or --no-integrate for a trial.'
+        raise RuntimeError(message)
+
+
+def preflight(config):
+    main = CONFIG / 'hypr' / ('hyprland.lua' if (CONFIG / 'hypr/hyprland.lua').exists() else 'hyprland.conf')
+    if not main.is_file() or main.is_symlink():
+        raise RuntimeError('Integration requires a regular Hyprland user configuration file; use --no-integrate for a trial')
+    check_conflicts(config)
+
+
+def print_shortcuts():
+    binds = read_bindings()
+    for shortcut in ('SUPER + Z', 'SUPER + SHIFT + Z'):
+        collisions = shortcut_collisions(shortcut, binds)
+        print(f'{shortcut}: ' + ('occupied' if collisions else 'available in current keysym bindings'))
+        for binding in collisions:
+            print(f'  {binding.get("dispatcher", "unknown dispatcher")} {binding.get("arg", "")}')
+    pairs = available_shortcuts(binds)
+    for toggle, settings in pairs:
+        print(f'Available pair: {toggle} / {settings}')
+    if not pairs:
+        print('No candidate pair available. Review hyprctl -j binds and choose other shortcuts.')
+    print('Keycode bindings still need manual review. No bindings or configuration changed.')
 
 
 BEGIN = '# BEGIN omarchy-sidebar'
@@ -340,14 +403,12 @@ def main():
     if len(sys.argv) > 1:
         if sys.argv[1] == 'doctor':
             doctor()
+        elif sys.argv[1] == 'shortcuts':
+            print_shortcuts()
         elif sys.argv[1] == 'init':
             load()
         elif sys.argv[1] == 'preflight':
-            config = load()
-            main = CONFIG / 'hypr' / ('hyprland.lua' if (CONFIG / 'hypr/hyprland.lua').exists() else 'hyprland.conf')
-            if not main.is_file() or main.is_symlink():
-                raise RuntimeError('Integration requires a regular Hyprland user configuration file; use --no-integrate for a trial')
-            check_conflicts(config)
+            preflight(load())
         elif sys.argv[1] == 'integrate':
             integrate(load())
         elif sys.argv[1] == 'remove':
@@ -364,4 +425,8 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f'omarchy-sidebar: {error}', file=sys.stderr)
+        sys.exit(1)

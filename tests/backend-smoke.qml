@@ -1,22 +1,26 @@
+//@ pragma AppId org.omarchy.Sidebar
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../qml"
 
 ShellRoot {
     id: test
     property int step: 0
-    Process {
+    BackendProcess {
         id: backend
-        command: ["python3", decodeURIComponent(Qt.resolvedUrl("./backend.py").toString().replace("file://", ""))]
-        stdinEnabled: true
         running: true
-        onStarted: write(JSON.stringify({action: "load"}) + "\n")
+        onStarted: {
+            if (Quickshell.appId !== "org.omarchy.Sidebar") throw new Error("wrong application ID");
+            if (!command[1].startsWith("/") || command[1].includes("qrc:")) throw new Error("backend path is not a filesystem path");
+            write(JSON.stringify({action: "load"}) + "\n");
+        }
         stdout: SplitParser {
             onRead: data => {
                 const reply = JSON.parse(data);
                 if (reply.error) throw new Error(reply.error);
                 if (test.step === 0) {
-                    if (reply.config.appearance.columns !== 3) throw new Error("default load failed");
+                    if (reply.config.appearance.columns !== Number(Quickshell.env("SIDEBAR_SMOKE_INITIAL_COLUMNS") || "3")) throw new Error("default load failed");
                     reply.config.appearance.columns = 4;
                     test.step = 1;
                     backend.write(JSON.stringify({action:"save",config:reply.config}) + "\n");

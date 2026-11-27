@@ -81,3 +81,12 @@ Keycode-based прив’язки не зіставляються з keysyms а�
 [Hyprland Binds](https://wiki.hypr.land/configuring/core/binds/),
 [GIO AppInfo](https://docs.gtk.org/gio/iface.AppInfo.html).
 Lua o.bind/o.launch_on_start також звірені з /usr/share/omarchy/default/hypr/helpers.lua.
+
+## Уточнення після реального запуску — 2026-11-27
+
+Користувач виявив qrc:/qs-blackhole у production-шляху Python та конфлікт Super+Z.
+Попередній тест backend не охоплював production-шлях поза QML root, отже не міг
+підтвердити цю частину матриці. BackendProcess.qml і новий smoke усувають цю прогалину.
+Транзакцію розширено на встановлений код і запускник, додано явний вибір комбінацій
+без перепризначення чужих. Підсумок 39 Python-тестів і конкретні межі перевірки —
+VALIDATION.md; команди та стан Qt AppId — RETEST.md. Функціонал і дизайн панелі не змінені.
