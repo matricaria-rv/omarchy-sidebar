@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 
-VERSION = '0.2.0'
+VERSION = '0.3.0'
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state'))) / 'omarchy-sidebar'
 RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR', str(STATE))) / 'omarchy-sidebar'

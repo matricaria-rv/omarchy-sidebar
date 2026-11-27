@@ -21,7 +21,8 @@ missing=()
 command -v qs >/dev/null || missing+=(quickshell)
 command -v python3 >/dev/null || missing+=(python)
 command -v gio >/dev/null || missing+=(glib2)
-[[ -d /usr/lib/qt6/qml/QtQuick/Controls ]] || missing+=(qt6-declarative)
+[[ -d /usr/lib/qt6/qml/QtQuick/Controls && -d /usr/lib/qt6/qml/QtQuick/Dialogs ]] || missing+=(qt6-declarative)
+[[ -f /usr/lib/qt6/plugins/imageformats/libqsvg.so ]] || missing+=(qt6-svg)
 if ((${#missing[@]})); then
   if "$install_deps"; then sudo pacman -S --needed "${missing[@]}"; else
     echo "Missing packages: ${missing[*]}. Run ./install.sh --install-deps" >&2; exit 1

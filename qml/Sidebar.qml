@@ -115,14 +115,31 @@ PanelWindow {
                                 opacity: iconCell.highlighted ? 0.35 : 0
                                 Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.InOutQuad } }
                             }
-                            Image { anchors.fill: parent; anchors.margins: 2; source: Quickshell.iconPath(iconCell.modelData.icon || "application-x-executable", "application-x-executable"); fillMode: Image.PreserveAspectFit }
+                            AppIcon { anchors.fill: parent; anchors.margins: 2; entry: iconCell.modelData; iconRoot: panel.controller.iconRoot }
                             MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; onClicked: panel.controller.launch(iconCell.index) }
                             ToolTip.visible: hit.containsMouse
                             ToolTip.text: modelData.name
                         }
                     }
+                    Repeater {
+                        model: panel.controller.separators
+                        delegate: SeparatorLine {
+                            required property var modelData
+                            entry: modelData; areaWidth: gridScroll.contentWidth
+                            pitch: panel.a.iconSize + panel.a.spacing; gap: panel.a.spacing
+                            themeColor: panel.controller.foreground
+                        }
+                    }
                 }
             }
+        }
+        Label {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
+            padding: 8; z: 2
+            visible: panel.controller.error !== ""
+            text: panel.controller.error
+            color: panel.controller.foreground; wrapMode: Text.Wrap
+            background: Rectangle { color: panel.controller.background; border.color: panel.controller.accent; radius: 4 }
         }
     }
 }

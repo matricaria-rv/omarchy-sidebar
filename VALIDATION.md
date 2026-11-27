@@ -1,4 +1,65 @@
-# Перевірки Omarchy Sidebar v0.1
+# Перевірки Omarchy Sidebar
+
+## v0.3.0 — папки, власні іконки, перегородки (2026-11-27)
+
+Користувач підтвердив, що попередня версія працює. Ця сесія не змінювала реальні
+налаштування, прив’язки або активний сервіс користувача й не виконувала графічного
+приймання v0.3 у Hyprland. Клавіші Z/F10, Layer Shell та runtime/IPC recovery збережені.
+
+До реалізації прочитано актуальні Qt FolderDialog/FileDialog docs і звірено
+локальний QtQuick.Dialogs module/qmltypes (Qt 6.12.0), Qt SVG plugin та gio help open.
+Посилання на первинні API — ARCHITECTURE.md. Діалоги використовують стандартні
+selectedFolder/selectedFile; пакет qt6-declarative містить Controls/Dialogs,
+qt6-svg потрібен для SVG. Python runtime не отримав сторонніх залежностей.
+
+### Автоматично пройдено
+
+- scripts/check.sh: **95 Python-тестів**, **17 navigation assertions**, bash -n,
+  py_compile, luac -p для generated config та строгий qmllint. Є лише дозволений
+  Info для динамічного PanelWindow, без QML warnings.
+- 12 нових Python-тестів: старий JSON/координати/тема/behavior/keys незмінні після
+  load; round trip folder/separators; декорації не займають клітинок; відмова для
+  некоректних чисел/кольорів без перезапису JSON; одна правильно encoded URI для
+  шляхів із пробілами/кирилицею/лапками/#?%/shell-символами; service application scope;
+  недоступність/права/GIO failure; відмова remote/relative/NUL path; import/dedup PNG,
+  SVG/JPG/system icon/reset; незмінність конфігурації при невдалому import;
+  icons + folder + separators переживають два install і offline uninstall у temp HOME.
+  GIO dispatch перевірено через mock; реальний файловий менеджер не відкривався.
+- 5 нових navigation assertions: folder входить до звичайної навігації,
+  separator пропускається навіть при некоректному потраплянні у вхідний масив.
+- scripts/smoke-settings.sh: реальний production Settings/ItemEditor/AppIcon/
+  SeparatorLine у Qt offscreen. Перевірено existing sparse put/move/swap/remove,
+  назву/іконку folder, reset, URL decoding, canonical saved icon refs, збереження
+  зайнятої клітинки при додаванні папки, кілька ліній/видалення, позицію/довжину
+  та відсутність focus. Синтетичні PNG/JPG/SVG декодуються до Image.Ready; PNG має
+  шлях із кирилицею та #?%. Графічні діалоги не відкривалися автоматично.
+- scripts/smoke-backend.sh: чотири production QML↔Python save/load цикли з folder,
+  separators та import PNG, у repo-with-spaces та installed layouts з двома стартовими
+  станами. Перевірено iconRoot URI та збережені managed refs/шляхи/перегородки.
+- scripts/smoke-session.sh: recovery, finite retry/circuit breaker і hidden lifetime
+  продовжують проходити. Supervisor/service/logging/dedup та всі попередні Lua ownership,
+  F10 migration, installer rollback/idempotence тести залишаються в загальному наборі.
+- git diff --check без помилок. VERSION, runtime version та status — 0.3.0;
+  схема користувацького JSON лишається **version:1**.
+
+Offscreen logs мають очікувані повідомлення про недоступний IPC socket, деякі
+системні іконки/window masks; session тест навмисно завершує backend для перевірки
+recovery. Ці повідомлення не є підтвердженням роботи живого IPC/Wayland чи нових збоїв.
+Нові Qt компоненти не мають Binding loop/ReferenceError/TypeError у smoke logs.
+
+### Залишилося вручну
+
+V0_3_TESTING.md описує реальні FolderDialog/FileDialog, вибір/відміну й preview,
+мишачий/клавіатурний запуск файлового менеджера, повідомлення про недоступну папку
+на панелі, click-through ліній, тему, масштабування/scroll, збереження іконок після
+оновлення й регресії Z/F10/systemd. Перенесення оригіналу іконки перевірено автоматично
+на рівні backend, але повне відображення після реального restart ще потребує приймання.
+
+Свідомі обмеження: одна сторінка; максимум 200 ліній; local icon ≤10 MiB; SVG має
+бути самодостатнім (без пакування зовнішніх ресурсів). Header/XML validation не є
+повним декодуванням усіх зображень; Qt показує fallback при помилці. Невикористані
+копії іконок не видаляються автоматично, оскільки на них можуть посилатися backup JSON.
+Для rollback до v0.2 потрібен JSON до додавання folder, а не лише старий код.
 
 ## Постійні hl.bind та перехід на F10 — після v0.2.0
 

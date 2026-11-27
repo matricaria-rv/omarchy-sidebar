@@ -3,6 +3,7 @@ import Quickshell
 import "../qml"
 
 ShellRoot {
+    id: test
     QtObject {
         id: fakeController
         property var config: ({version:1,appearance:{columns:3,rows:12,iconSize:48,spacing:12,opacity:0.95,radius:16,autoTheme:true,background:"#1a1b26",foreground:"#c0caf5",accent:"#7aa2f7"},behavior:{toggleKey:"SUPER + Z",settingsKey:"SUPER + SHIFT + Z",edgeWidth:2,edgeStart:0,edgeEnd:100,openDelay:150,hideDelay:300,animationDuration:180,autostart:true,blockFullscreen:true},pages:[{id:"main",items:[]}]})
@@ -16,9 +17,19 @@ ShellRoot {
         function save(value) {}
     }
     Settings { id: settings; controller: fakeController }
+    SeparatorLine { id: line; entry: settings.separators[0] || ({}); areaWidth: 300; pitch: 60; gap: 12; themeColor: fakeController.foreground; revision: settings.revision }
+    AppIcon { id: pngPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_PNG")}); width: 48; height: 48 }
+    AppIcon { id: jpgPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_JPG")}); width: 48; height: 48 }
+    AppIcon { id: svgPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_SVG")}); width: 48; height: 48 }
+    function findEditor(item) {
+        if (item.objectName === "itemEditor") return item;
+        for (const child of (item.children || [])) { const match = findEditor(child); if (match) return match; }
+        return null;
+    }
     Timer {
         running: true; interval: 100
         onTriggered: {
+            if (pngPreview.status !== Image.Ready || jpgPreview.status !== Image.Ready || svgPreview.status !== Image.Ready) throw new Error("local image preview did not decode");
             const config = fakeController.config;
             fakeController.config = null;
             if (settings.showSettings().visible) throw new Error("unloaded config was accepted");
@@ -41,6 +52,32 @@ ShellRoot {
             settings.remove(2);
             settings.remove(8);
             if (settings.itemAt(8) !== null) throw new Error("remove failed");
+            settings.put(5, {kind:"folder",name:"Папка",path:"/tmp/Кирилиця #?%"}, -1);
+            settings.cell = 5;
+            const editor = test.findEditor(settings.contentItem);
+            if (!editor) throw new Error("editor not instantiated");
+            editor.update("name", "Нова назва");
+            editor.update("customIcon", "folder-documents");
+            if (settings.itemAt(5).name !== "Нова назва" || settings.itemAt(5).customIcon !== "folder-documents") throw new Error("folder editor failed");
+            editor.resetIcon();
+            if (settings.itemAt(5).customIcon !== undefined) throw new Error("icon reset failed");
+            if (editor.folderFromUrl("file:///tmp/%D0%A2%D0%B5%D1%81%D1%82%20%23%3F%25") !== "/tmp/Тест #?%") throw new Error("dialog path decoding failed");
+            settings.addSeparator();
+            editor.update("length", 50);
+            editor.update("position", 2.5);
+            if (line.width !== 150 || line.y !== 143.5 || line.focus) throw new Error("separator geometry or focus failed");
+            if (settings.itemAt(5).row !== 1 || settings.itemAt(5).column !== 2) throw new Error("separator moved icons");
+            settings.addSeparator();
+            if (settings.separators.length !== 2) throw new Error("multiple separators failed");
+            settings.removeSelected();
+            if (settings.separators.length !== 1) throw new Error("separator removal failed");
+            const saved = JSON.parse(JSON.stringify(settings.draft));
+            saved.pages[0].items[0].customIcon = "icons/saved.png";
+            settings.acceptSaved(saved);
+            if (settings.draft.pages[0].items[0].customIcon !== "icons/saved.png") throw new Error("canonical saved icon not adopted");
+            settings.cell = 5;
+            settings.addFolder(false);
+            if (settings.cell === 5 || settings.itemAt(5).name !== "Нова назва" || settings.itemAt(settings.cell).kind !== "folder") throw new Error("new folder replaced occupied cell");
             console.log("SETTINGS_SMOKE_OK");
             Qt.quit();
         }

@@ -15,6 +15,10 @@ import time
 import tomllib
 import traceback
 import threading
+import hashlib
+import math
+from urllib.parse import urlsplit, unquote
+import xml.etree.ElementTree as ET
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 ROOT = CONFIG / 'omarchy-sidebar'
@@ -71,7 +75,7 @@ def validate(value):
     if (not isinstance(pages, list) or len(pages) != 1
             or not isinstance(pages[0], dict) or pages[0].get('id') != 'main'
             or not isinstance(pages[0].get('items'), list)):
-        raise ValueError('v0.1 supports exactly one main page with an items array')
+        raise ValueError('Exactly one main page with an items array is supported')
     occupied = set()
     for item in pages[0]['items']:
         if not isinstance(item, dict):
@@ -80,15 +84,104 @@ def validate(value):
         if any(not isinstance(n, int) or isinstance(n, bool) for n in pos) or min(pos) < 0 or max(pos) > 1000 or pos in occupied:
             raise ValueError('Invalid or duplicate cell')
         occupied.add(pos)
-        if item.get('kind') not in ('desktop', 'command') or not isinstance(item.get('name'), str) or not item['name'].strip():
+        if item.get('kind') not in ('desktop', 'command', 'folder') or not isinstance(item.get('name'), str) or not item['name'].strip():
             raise ValueError('Invalid item name or kind')
         if not isinstance(item.get('icon', ''), str):
             raise ValueError('Icon must be a string')
-        key = 'desktopId' if item['kind'] == 'desktop' else 'command'
+        if not isinstance(item.get('customIcon', ''), str) or '\0' in item.get('customIcon', ''):
+            raise ValueError('Invalid custom icon')
+        key = {'desktop': 'desktopId', 'command': 'command', 'folder': 'path'}[item['kind']]
         if not isinstance(item.get(key), str) or not item[key].strip() or '\0' in item[key]:
             raise ValueError(f'Missing or invalid {key}')
+        if item['kind'] == 'folder': local_path(item['path'])
+    separators = pages[0].get('separators', [])
+    if not isinstance(separators, list) or len(separators) > 200:
+        raise ValueError('Invalid separators array (maximum 200)')
+    for separator in separators:
+        if not isinstance(separator, dict) or separator.get('kind') != 'separator':
+            raise ValueError('Invalid separator')
+        for key, default, low, high in (('position', 1, 0, 1000), ('length', 70, 1, 100),
+                                        ('thickness', 1, 1, 16), ('opacity', 0.4, 0, 1), ('offset', 0, -2000, 2000)):
+            number = separator.get(key, default)
+            if type(number) not in (int, float) or not math.isfinite(number) or not low <= number <= high:
+                raise ValueError('Invalid separator '+key)
+        color = separator.get('color', '')
+        if not isinstance(color, str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}', color)):
+            raise ValueError('Invalid separator color')
     result['pages'] = copy.deepcopy(pages)
     return result
+
+
+def local_path(value):
+    """Decode local dialog URLs once; literal paths retain %, #, ?, spaces and Unicode."""
+    if not isinstance(value, str) or not value or '\0' in value:
+        raise ValueError('Вкажіть шлях до локальної папки або файлу.')
+    if value.startswith('file:'):
+        url = urlsplit(value)
+        if url.netloc not in ('', 'localhost') or url.query or url.fragment:
+            raise ValueError('Потрібен локальний file URL без параметрів.')
+        value = unquote(url.path)
+    path = Path(value).expanduser()
+    if not path.is_absolute() or '\0' in str(path):
+        raise ValueError('Вкажіть абсолютний шлях або шлях, що починається з ~/ .')
+    return path
+
+
+def import_icon(value):
+    if not value: return ''
+    if value.startswith('icons/'):
+        if not re.fullmatch(r'icons/[0-9a-f]{64}\.(png|svg|jpg)', value):
+            raise ValueError('Некоректне посилання на збережену іконку.')
+        if (ROOT/'icons').is_symlink(): raise ValueError('Каталог іконок не може бути symlink.')
+        path = ROOT/value
+        if not path.is_file() or path.is_symlink():
+            raise ValueError('Збережена іконка недоступна: '+value)
+        return value
+    if not value.startswith(('/', '~/', 'file:')):
+        if not re.fullmatch(r'[\w.+-]+', value):
+            raise ValueError('Вкажіть назву системної іконки або локальний файл PNG, SVG, JPG.')
+        return value
+    path = local_path(value)
+    extension = path.suffix.lower().removeprefix('.')
+    if extension == 'jpeg': extension = 'jpg'
+    if extension not in ('png', 'svg', 'jpg'):
+        raise ValueError('Підтримуються лише PNG, SVG та JPG.')
+    try:
+        with path.open('rb') as stream: data = stream.read(10*1024*1024+1)
+    except OSError as error:
+        raise ValueError('Не вдалося прочитати іконку: '+str(path)) from error
+    if not data or len(data) > 10*1024*1024:
+        raise ValueError('Іконка порожня або перевищує 10 MiB.')
+    if extension == 'svg':
+        try:
+            if b'<!DOCTYPE' in data.upper() or ET.fromstring(data).tag.rsplit('}', 1)[-1] != 'svg':
+                raise ValueError('Некоректний SVG.')
+        except ET.ParseError as error: raise ValueError('Некоректний SVG.') from error
+    elif not data.startswith(b'\x89PNG\r\n\x1a\n' if extension == 'png' else b'\xff\xd8\xff'):
+        raise ValueError('Формат іконки не відповідає розширенню.')
+    directory = ROOT/'icons'
+    if directory.is_symlink(): raise ValueError('Каталог іконок не може бути symlink.')
+    directory.mkdir(parents=True, exist_ok=True)
+    filename = hashlib.sha256(data).hexdigest()+'.'+extension
+    destination = directory/filename
+    if destination.is_symlink(): raise ValueError('Файл іконки не може бути symlink.')
+    if not destination.exists():
+        fd, temporary = tempfile.mkstemp(dir=directory, prefix='.icon-')
+        try:
+            with os.fdopen(fd, 'wb') as stream:
+                stream.write(data); stream.flush(); os.fsync(stream.fileno())
+            os.replace(temporary, destination)
+        finally:
+            if os.path.exists(temporary): os.unlink(temporary)
+    return 'icons/'+filename
+
+
+def prepare_icons(config):
+    config = copy.deepcopy(config)
+    for item in config['pages'][0]['items']:
+        if item.get('customIcon'): item['customIcon'] = import_icon(item['customIcon'])
+        if item['kind'] == 'folder': item['path'] = str(local_path(item['path']))
+    return config
 
 
 MODIFIERS = {'SUPER': 64, 'CTRL': 4, 'ALT': 8, 'SHIFT': 1}
@@ -685,6 +778,16 @@ def launch_desktop(desktop_id):
     raise ValueError('Desktop entry no longer exists: ' + desktop_id)
 
 
+def launch_folder(value):
+    path = local_path(value)
+    if not path.is_dir() or not os.access(path, os.R_OK | os.X_OK):
+        raise ValueError('Папка недоступна або немає дозволу на читання: '+str(path))
+    result = subprocess.run(application_command(['gio', 'open', path.as_uri()]),
+                            capture_output=True, text=True, timeout=10, start_new_session=True)
+    if result.returncode:
+        raise RuntimeError('Не вдалося відкрити папку: '+(result.stderr.strip() or str(path)))
+
+
 def write_changed(path, content):
     if path.exists() and path.read_text(encoding='utf-8') == content:
         return
@@ -702,9 +805,11 @@ def handle(request):
     if request['action'] == 'launch':
         item = request['config']
         if item.get('kind', 'desktop') == 'command': launch_command(item['command'])
-        else: launch_desktop(item['desktopId'])
+        elif item.get('kind') == 'folder': launch_folder(item['path'])
+        elif item.get('kind', 'desktop') == 'desktop': launch_desktop(item['desktopId'])
+        else: raise ValueError('Декоративний елемент не можна запустити.')
     if request['action'] == 'save':
-        config = validate(request['config'])
+        config = prepare_icons(validate(request['config']))
         previous = load()
         keys = ('toggleKey', 'settingsKey', 'autostart')
         changed = any(config['behavior'][key] != previous['behavior'][key] for key in keys)
@@ -712,7 +817,7 @@ def handle(request):
             integrate(config, persist=True)
         else:
             write_config(config)
-    return {'config': load(), 'theme': theme(), 'action': request['action']}
+    return {'config': load(), 'theme': theme(), 'action': request['action'], 'iconRoot': ROOT.as_uri()+'/'}
 
 
 def doctor():

@@ -1,7 +1,9 @@
-# Подальший розвиток після v0.2.0
+# Подальший розвиток після v0.3.0
 
 ## Обов’язкове ручне приймання
 
+- Виконати V0_3_TESTING.md: native/fallback dialogs, folder click/Enter, реальний
+  файловий менеджер, локальні іконки після перенесення оригіналу, редактор перегородок.
 - Виконати V0_2_TESTING.md у живій Omarchy-сесії: systemd mode, закриття термінала,
   idle hidden 10–15 хвилин, restart, duplicate start і наступний login.
 - Перевірити Normal/zone=0, верхній край/hover, multi-monitor, scale і зміну bar height.
@@ -20,6 +22,9 @@
 
 ## Виконано
 
+- v0.3.0: folder, локальні/системні overrides іконок із копіями у конфігурації,
+  незалежні separators та редактор властивостей. Автоматично перевірено; нові
+  графічні сценарії очікують ручного приймання. Схема лишається version:1.
 - Базову v0.1 користувач реально запустив, перевірив keys/settings/apps.
 - v0.2.0: незалежний runtime, bounded backend recovery, permanent logs, native reserved
   areas, актуальні bar themes, legacy binding recognition, збереження конфігурації.

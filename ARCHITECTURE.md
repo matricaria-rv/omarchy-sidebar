@@ -1,4 +1,4 @@
-# Архітектура v0.2.0
+# Архітектура v0.3.0
 
 ## Процеси та життєвий цикл
 
@@ -96,10 +96,53 @@ appearance.followBarStyle (новий bool, true за замовчуванням
 
 ## Дані та встановлення
 
-Реліз 0.2.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
+Версія 0.3.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
 координати row/column не залежать від індексу, зменшення меж не видаляє записи.
 Валідація, mkstemp+fsync+replace і backup залишаються; кількох зовнішніх редакторів
 не серіалізуємо (last writer wins).
+
+### Нові дані v0.3 (адитивна міграція)
+
+`items` містить лише клітинкові desktop/command/folder. Folder додає `path`,
+зберігаючи name/icon/row/column та існуючі поля. `customIcon` — необов’язкове
+перевизначення для кожного типу: системне ім’я або `icons/<sha256>.png|svg|jpg`.
+`icon` залишається стандартною іконкою, щоб reset не знищував попереднє значення.
+
+`pages[0].separators` — необов’язковий окремий масив записів kind=separator:
+position (0…1000, кроки між рядами), length (1…100%), thickness (1…16 px),
+opacity (0…1), offset (−2000…2000 px), color (порожній рядок або #rrggbb).
+Відсутні поля мають значення 1/70/1/0.4/0/колір теми відповідно. Старі файли
+без separators/customIcon не переписуються під час load; координати й старі поля
+копіюються без ущільнення. Валідатор не допускає separator у items.
+
+SeparatorLine.qml — пасивний Rectangle, без input handlers і layout participation.
+Позиція y = position × (iconSize + spacing) − spacing/2 − thickness/2; довжина
+відносна до ширини області сітки, x центрований плюс offset. Той самий компонент
+малює runtime, сітку редактора та preview. Окремі масиви виключають вплив на
+індекси launch; Navigation.js додатково пропускає kind=separator.
+
+ItemEditor.qml редагує вибраний об’єкт чернетки; FolderDialog/FileDialog належать
+дереву вікна налаштувань. AppIcon.qml спільний для панелі, сітки й preview:
+customIcon → збережений стандартний icon → folder/application fallback. Файлові
+URL кодуються по сегментах, кольори іконок не змінюються. Базовий URI конфігурації
+приходить у відповіді backend як iconRoot, а не з відносного QML URL.
+
+local_path декодує лише локальні file URLs; сирі абсолютні шляхи та ~ не проходять
+через shell або percent-decoding. launch_folder перевіряє directory/access і
+передає ['gio','open',path.as_uri()] через наявний application_command, зберігаючи
+відокремлення запущеного файлового менеджера від service cgroup. Помилка launch
+повертає панель у попередній режим для показу повідомлення.
+
+prepare_icons виконується лише при save, після validate. import_icon обмежує
+розмір 10 MiB, розширення, перевіряє сигнатури PNG/JPEG та XML root SVG без DTD;
+копія з content hash записується атомарно через mkstemp/fsync/replace. Remote URLs
+і небезпечні відносні managed-посилання відхиляються. Це не повний декодер зображень:
+відображення перевіряє Qt, а помилка показує fallback і повідомлення у preview.
+Копії — у ROOT/icons, поза встановленими qml/scripts, тому install/uninstall їх
+не видаляють. Невдалий save може лишити невикористану копію; GC навмисно відсутній
+через посилання з backup JSON. SVG із зовнішніми ресурсами не пакується рекурсивно.
+Під час save редагування заблоковане; acceptSaved підміняє чернетку канонічною
+відповіддю, включно з managed icon refs. Немає змін протоколу replay/recovery.
 
 install.sh перевіряє залежності й версії; install.py зберігає snapshots, готує код,
 застосовує конфіг та інтеграцію, публікує symlink останнім, відкочує відмови.
@@ -169,6 +212,8 @@ plugins/bar/Bar.qml та default/hypr/helpers.lua (лише читання).
 - [Hyprland v0.56.2: формат binds JSON](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/debug/HyprCtl.cpp)
 - [Quickshell IpcHandler](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/IpcHandler/)
 - [Quickshell FloatingWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/FloatingWindow/)
+- [Qt FolderDialog](https://doc.qt.io/qt-6/qml-qtquick-dialogs-folderdialog.html)
+- [Qt FileDialog](https://doc.qt.io/qt-6/qml-qtquick-dialogs-filedialog.html)
 - [XKB keymap і стани модифікаторів](https://xkbcommon.org/doc/current/keymap-text-format-v1-v2.html)
 
 Автотести не замінюють графічне приймання; результати — VALIDATION.md,

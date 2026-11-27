@@ -5,6 +5,8 @@ test_dir="$(mktemp -d)"
 trap 'rm -rf -- "$test_dir"' EXIT
 mkdir -p "$test_dir/runtime"
 chmod 700 "$test_dir/runtime"
+mkdir -p "$test_dir/Кирилиця #?% папка"
+cp "$project_dir/tests/fixtures/icon.png" "$test_dir/local icon.png"
 for layout in 'repository with spaces' '.local/share/omarchy-sidebar'; do
   shell_dir="$test_dir/$layout/qml"
   mkdir -p "$shell_dir" "$test_dir/$layout/scripts" "$test_dir/$layout/config"
@@ -14,7 +16,7 @@ for layout in 'repository with spaces' '.local/share/omarchy-sidebar'; do
   for initial_columns in 3 4; do
   result=0
   # An unrelated working directory must not affect Python's filesystem path.
-  (cd /; env -u DISPLAY -u WAYLAND_DISPLAY SIDEBAR_SMOKE_INITIAL_COLUMNS="$initial_columns" XDG_CONFIG_HOME="$test_dir/$layout/config" XDG_RUNTIME_DIR="$test_dir/runtime" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=generic QT_QUICK_CONTROLS_STYLE=Basic timeout 10s qs -n -p "$shell_dir") > "$test_dir/log" 2>&1 || result=$?
+  (cd /; env -u DISPLAY -u WAYLAND_DISPLAY SIDEBAR_SMOKE_FOLDER="$test_dir/Кирилиця #?% папка" SIDEBAR_SMOKE_ICON="$test_dir/local icon.png" SIDEBAR_SMOKE_INITIAL_COLUMNS="$initial_columns" XDG_CONFIG_HOME="$test_dir/$layout/config" XDG_RUNTIME_DIR="$test_dir/runtime" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=generic QT_QUICK_CONTROLS_STYLE=Basic timeout 10s qs -n -p "$shell_dir") > "$test_dir/log" 2>&1 || result=$?
   cat "$test_dir/log"
   ((result == 0))
   rg -q BACKEND_SMOKE_OK "$test_dir/log"

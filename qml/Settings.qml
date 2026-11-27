@@ -12,6 +12,16 @@ FloatingWindow {
     property var dragged: null
     property int draggedIndex: -1
     property int revision: 0
+    property int selectedSeparator: -1
+    property string iconRoot: ""
+    readonly property var separators: revision >= 0 && draft ? (draft.pages[0].separators || []) : []
+    readonly property var editingEntry: selectedSeparator >= 0 ? (separators[selectedSeparator] || null) : itemAt(cell, revision)
+    readonly property bool saving: controller.saveStatus === "Збереження…"
+    function acceptSaved(config) {
+        draft = JSON.parse(JSON.stringify(config));
+        selectedSeparator = Math.min(selectedSeparator, (draft.pages[0].separators || []).length - 1);
+        revision++;
+    }
     visible: false
     title: "Omarchy Sidebar — Налаштування"
     implicitWidth: Math.min(980, screen ? screen.width - 40 : 980)
@@ -28,6 +38,7 @@ FloatingWindow {
         if (!reused) {
             window.controller.saveStatus = "";
             cell = 0;
+            selectedSeparator = -1;
             dragged = null;
             draggedIndex = -1;
             draft = JSON.parse(JSON.stringify(window.controller.config));
@@ -66,6 +77,29 @@ FloatingWindow {
         if (item) draft.pages[0].items.splice(draft.pages[0].items.indexOf(item), 1);
         revision++;
     }
+    function addFolder(openDialog) {
+        if (itemAt(cell)) {
+            let empty = -1;
+            for (let i = 0; i < draft.appearance.columns * draft.appearance.rows; ++i) {
+                if (!itemAt(i)) { empty = i; break; }
+            }
+            if (empty < 0) { controller.error = "Немає вільної клітинки для папки. Збільште сітку або звільніть клітинку."; return; }
+            cell = empty;
+        }
+        selectedSeparator = -1;
+        put(cell, {kind:"folder", name:"Папка", path:Quickshell.env("HOME"), icon:"folder"}, -1);
+        if (openDialog !== false) propertyEditor.chooseFolder();
+    }
+    function addSeparator() {
+        if (!draft.pages[0].separators) draft.pages[0].separators = [];
+        draft.pages[0].separators.push({kind:"separator", position:Math.floor(cell / draft.appearance.columns) + 1, length:70, thickness:1, opacity:0.4, color:"", offset:0});
+        selectedSeparator = draft.pages[0].separators.length - 1;
+        revision++;
+    }
+    function removeSelected() {
+        if (selectedSeparator >= 0) { draft.pages[0].separators.splice(selectedSeparator, 1); selectedSeparator = -1; revision++; }
+        else remove(cell);
+    }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 16
         TabBar {
@@ -75,6 +109,7 @@ FloatingWindow {
             TabButton { text: "Поведінка" }
         }
         StackLayout {
+            enabled: !window.saving
             currentIndex: tabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
             RowLayout {
                 ColumnLayout {
@@ -115,10 +150,18 @@ FloatingWindow {
                 }
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.fillHeight: true
+                    RowLayout {
+                        Button { text: "+ Папка"; onClicked: window.addFolder() }
+                        Button { text: "+ Перегородка"; onClicked: window.addSeparator() }
+                    }
                     Label { text: "Перетягніть програму. Подвійний клік — додати. ПКМ — видалити."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.controller.foreground }
                     ScrollView {
                         Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                        Grid {
+                        Item {
+                            implicitWidth: editGrid.width
+                            implicitHeight: editGrid.height
+                            Grid {
+                            id: editGrid
                             columns: window.revision >= 0 && window.draft ? window.draft.appearance.columns : 3; spacing: 8
                             Repeater {
                                 model: window.revision >= 0 && window.draft ? window.draft.appearance.columns * window.draft.appearance.rows : 0
@@ -128,12 +171,13 @@ FloatingWindow {
                                     property var entry: { return window.itemAt(index, window.revision); }
                                     width: 72; height: 72; radius: 8
                                     color: "#223344"; border.color: window.cell === index ? window.controller.accent : "#556677"
-                                    Image { anchors.centerIn: parent; width: 40; height: 40; visible: !!gridCell.entry; source: Quickshell.iconPath(gridCell.entry ? gridCell.entry.icon : "", "application-x-executable") }
+                                    AppIcon { anchors.centerIn: parent; width: 40; height: 40; visible: !!gridCell.entry; entry: gridCell.entry; iconRoot: window.iconRoot; revision: window.revision }
                                     MouseArea {
                                         id: cellMouse; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; hoverEnabled: true
                                         drag.target: cellGhost
                                         onPressed: mouse => {
                                             window.cell = gridCell.index;
+                                            window.selectedSeparator = -1;
                                             window.dragged = mouse.button === Qt.LeftButton ? gridCell.entry : null; window.draggedIndex = gridCell.index;
                                             if (mouse.button === Qt.RightButton) window.remove(gridCell.index);
                                         }
@@ -146,9 +190,40 @@ FloatingWindow {
                                     ToolTip.text: entry ? entry.name : ""
                                 }
                             }
+                            }
+                            Repeater {
+                                model: window.separators
+                                delegate: SeparatorLine {
+                                    required property var modelData
+                                    entry: modelData; areaWidth: editGrid.width; pitch: 80; gap: 8
+                                    themeColor: window.controller.foreground; revision: window.revision
+                                }
+                            }
                         }
                     }
-                    Button { text: "Видалити вибране"; onClicked: window.remove(window.cell) }
+                    RowLayout {
+                        ComboBox {
+                            Layout.fillWidth: true
+                            model: ["Іконка у клітинці"].concat(window.separators.map((entry, index) => "Перегородка " + (index + 1)))
+                            currentIndex: window.selectedSeparator + 1
+                            onActivated: window.selectedSeparator = currentIndex - 1
+                        }
+                        Button { text: "Видалити"; onClicked: window.removeSelected() }
+                    }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: window.editingEntry ? Math.min(300, propertyEditor.implicitHeight) : 0
+                        visible: !!window.editingEntry
+                        clip: true
+                        ItemEditor {
+                            id: propertyEditor
+                            objectName: "itemEditor"
+                            width: parent.width
+                            entry: window.editingEntry; foreground: window.controller.foreground; accent: window.controller.accent
+                            iconRoot: window.iconRoot; revision: window.revision
+                            onChanged: window.revision++
+                        }
+                    }
                     Label { text: "Зменшення сітки зберігає іконки поза її межами."; color: window.controller.foreground }
                 }
             }
@@ -224,7 +299,7 @@ FloatingWindow {
         RowLayout {
             Item { Layout.fillWidth: true }
             Button { text: "Закрити"; onClicked: window.visible = false }
-            Button { text: "Зберегти"; enabled: !!window.draft; onClicked: window.controller.save(window.draft) }
+            Button { text: "Зберегти"; enabled: !!window.draft && !window.saving; onClicked: window.controller.save(window.draft) }
         }
     }
 }

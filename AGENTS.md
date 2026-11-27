@@ -2,9 +2,10 @@
 
 ## Контекст
 
-Це Omarchy Sidebar v0.2.0: незалежний Quickshell/QML launcher для Hyprland.
+Це Omarchy Sidebar v0.3.0: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
 VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST описують історію v0.1. Основна документація українською, код та файли англійською.
+Нові сценарії папок/іконок/перегородок — V0_3_TESTING.md.
 Не замінюйте Quickshell іншою технологією без прямої вказівки користувача.
 
 ## Інваріанти
@@ -23,6 +24,14 @@ VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST опи�
 - Не резервувати простору для панелі. Не створювати невидимий щит для всього екрана.
 - Не додавати секрети, конфіг користувача, персональні desktop entries чи логи у Git.
 - Не припускати, що статичний qmllint підтвердив Layer Shell runtime.
+- Separator зберігати в page.separators, ніколи в items/клітинках. Не додавати
+  input handlers на runtime-лінії; нові види не мають змінювати індекси запуску.
+- Folder відкривати як локальний URI через GIO/application scope, без shell.
+  Не percent-decode сирі шляхи: %/#/? можуть бути буквальними частинами назви.
+- Іконки імпортувати при save до ROOT/icons; install/uninstall не видаляють копії.
+  icon — стандартна, customIcon — override. Після save приймати канонічні icon refs.
+- Зберігати JSON version:1. Старий config без нових необов’язкових полів не
+  переписувати при load і не мігрувати keys/appearance через додавання нових типів.
 
 ## Робочий процес
 

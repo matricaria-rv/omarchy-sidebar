@@ -17,9 +17,12 @@ ShellRoot {
     property string activeScreen: ""
     property string mode: "hidden"
     property int selected: -1
+    property string iconRoot: ""
+    property string lastLaunchMode: "hidden"
     readonly property var appearance: config ? config.appearance : ({})
     readonly property var behavior: config ? config.behavior : ({})
     readonly property var items: config ? config.pages[0].items : []
+    readonly property var separators: config ? (config.pages[0].separators || []) : []
     readonly property color background: appearance.autoTheme ? theme.background : (appearance.background || "#1a1b26")
     readonly property color foreground: appearance.autoTheme ? theme.foreground : (appearance.foreground || "#c0caf5")
     readonly property real surfaceOpacity: appearance.followBarStyle ? (theme.opacity === undefined ? 1 : theme.opacity) : (appearance.opacity || 0.95)
@@ -42,11 +45,12 @@ ShellRoot {
     }
     function launch(index) {
         var item = items[index];
-        if (!item) return;
+        if (!item || item.kind === "separator") return;
         if (item.kind === "desktop") {
             const entry = DesktopEntries.byId(item.desktopId);
             if (!entry) { error = "Програму видалено: " + item.name; return; }
         }
+        lastLaunchMode = mode;
         request("launch", item);
         close();
     }
@@ -56,13 +60,18 @@ ShellRoot {
         onFinished: (code, status) => { app.close(); }
         onFault: message => { app.backendFault = true; app.error = message; app.saveStatus = ""; }
         onResponse: result => {
-            if (result.error) { app.backendFault = false; app.error = result.error; app.saveStatus = ""; }
+            if (result.error) {
+                app.backendFault = false; app.error = result.error; app.saveStatus = "";
+                if (result.action === "launch" && app.mode === "hidden" && !settingsWindow.visible)
+                    app.mode = app.lastLaunchMode;
+            }
             else {
                 if (JSON.stringify(app.config) !== JSON.stringify(result.config)) app.config = result.config;
                 app.theme = result.theme;
+                app.iconRoot = result.iconRoot || "";
                 if (result.action !== "load" || app.backendFault) app.error = "";
                 app.backendFault = false;
-                if (result.action === "save") app.saveStatus = "Збережено.";
+                if (result.action === "save") { settingsWindow.acceptSaved(result.config); app.saveStatus = "Збережено."; }
             }
         }
     }
@@ -74,7 +83,7 @@ ShellRoot {
         function hide(): void { console.info("ipc received action=hide"); app.close(); }
         function status(): string {
             console.info("ipc received action=status");
-            return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.2.0"});
+            return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.3.0"});
         }
     }
     Connections {
@@ -87,5 +96,5 @@ ShellRoot {
         model: Quickshell.screens
         delegate: Sidebar { required property var modelData; screen: modelData; controller: app }
     }
-    Settings { id: settingsWindow; controller: app }
+    Settings { id: settingsWindow; controller: app; iconRoot: app.iconRoot }
 }
