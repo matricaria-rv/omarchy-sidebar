@@ -103,11 +103,18 @@ PanelWindow {
                             id: iconCell
                             required property var modelData
                             required property int index
+                            readonly property bool highlighted: hit.containsMouse || (panel.controller.mode === "keyboard" && panel.controller.selected === iconCell.index)
                             visible: modelData.row < panel.a.rows && modelData.column < panel.a.columns
                             x: modelData.column * (panel.a.iconSize + panel.a.spacing)
                             y: modelData.row * (panel.a.iconSize + panel.a.spacing)
                             width: panel.a.iconSize; height: panel.a.iconSize
-                            Rectangle { anchors.fill: parent; radius: 8; color: panel.controller.accent; opacity: panel.controller.selected === iconCell.index && panel.controller.mode === "keyboard" ? 0.35 : 0 }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 8
+                                color: panel.controller.accent
+                                opacity: iconCell.highlighted ? 0.35 : 0
+                                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.InOutQuad } }
+                            }
                             Image { anchors.fill: parent; anchors.margins: 2; source: Quickshell.iconPath(iconCell.modelData.icon || "application-x-executable", "application-x-executable"); fillMode: Image.PreserveAspectFit }
                             MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; onClicked: panel.controller.launch(iconCell.index) }
                             ToolTip.visible: hit.containsMouse
