@@ -164,6 +164,12 @@ elif args != ['configerrors']:
         fake_hyprctl.write_text(source);fake_hyprctl.chmod(0o755)
         before=(b.ROOT/'config.json').read_bytes()
         env=dict(os.environ,HOME=self.temp.name,XDG_CONFIG_HOME=str(self.config),PATH=str(fake_bin)+os.pathsep+os.environ['PATH'])
+        # Reproduce the user's workaround, then return to normal integrated updates.
+        before_integration = self.generated.read_bytes()
+        trial = subprocess.run([str(PROJECT/'install.sh'), '--no-integrate'], env=env,capture_output=True,text=True)
+        self.assertEqual(trial.returncode, 0, trial.stderr)
+        self.assertEqual(self.generated.read_bytes(), before_integration)
+        self.assertEqual((b.ROOT/'config.json').read_bytes(), before)
         for attempt in range(2):
             result=subprocess.run([str(PROJECT/'install.sh')],env=env,capture_output=True,text=True)
             self.assertEqual(result.returncode,0,f'attempt {attempt}: {result.stderr}')
@@ -177,3 +183,4 @@ elif args != ['configerrors']:
         current=json.loads(live.read_text())
         self.assertEqual(current[0]['arg'],'223')
         b.check_conflicts(self.config_data,current)
+        self.assertTrue(b.lua_binding_report(current)['pairVerified'])

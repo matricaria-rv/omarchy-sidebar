@@ -69,10 +69,13 @@ ShellRoot {
     Timer { interval: 2000; running: backend.running; repeat: true; onTriggered: app.request("load", null) }
     IpcHandler {
         target: "sidebar"
-        function toggle(): void { app.toggle(); }
-        function settings(): void { settingsWindow.showSettings(); }
-        function hide(): void { app.close(); }
-        function status(): string { return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.2.0"}); }
+        function toggle(): void { console.info("ipc received action=toggle"); app.toggle(); console.info("ipc toggle result mode=" + app.mode); }
+        function settings(): string { console.info("ipc received action=settings"); return JSON.stringify(settingsWindow.showSettings()); }
+        function hide(): void { console.info("ipc received action=hide"); app.close(); }
+        function status(): string {
+            console.info("ipc received action=status");
+            return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.2.0"});
+        }
     }
     Connections {
         target: Quickshell

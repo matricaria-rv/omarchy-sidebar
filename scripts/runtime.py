@@ -7,6 +7,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import re
 import shutil
 import signal
 import subprocess
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state'))) / 'omarchy-sidebar'
 RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR', str(STATE))) / 'omarchy-sidebar'
 UNIT = 'omarchy-sidebar.service'
+SETTINGS_TITLE = 'Omarchy Sidebar — Налаштування'
 SESSION_ENV = ('WAYLAND_DISPLAY', 'DISPLAY', 'HYPRLAND_INSTANCE_SIGNATURE', 'XDG_RUNTIME_DIR',
                'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_DATA_DIRS', 'XDG_STATE_HOME',
                'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS', 'PATH', 'QT_QPA_PLATFORM',
@@ -203,6 +205,74 @@ def stop():
     return 0
 
 
+def hypr_json(command):
+    result = subprocess.run(['hyprctl', '-j', command], capture_output=True, text=True, timeout=2)
+    if result.returncode:
+        raise RuntimeError('hyprctl '+command+': '+(result.stderr or result.stdout).strip())
+    return json.loads(result.stdout)
+
+
+def focus_settings(request_id):
+    """Focus only this shell's settings client; focuswindow also visits its workspace."""
+    log = logger()
+    pid = metadata().get('quickshellPid')
+    if type(pid) is not int or not lock_held():
+        raise RuntimeError('Cannot verify the running shell PID for settings activation')
+    # Mapping a new Qt window is asynchronous. Retry discovery finitely, never replay IPC.
+    for attempt in range(10):
+        clients = hypr_json('clients')
+        if not isinstance(clients, list): raise ValueError('Invalid Hyprland clients response')
+        matches = [client for client in clients if isinstance(client, dict)
+                   and client.get('pid') == pid and client.get('title') == SETTINGS_TITLE
+                   and client.get('mapped', True)]
+        if len(matches) > 1: raise RuntimeError('Multiple settings clients; refusing ambiguous activation')
+        if matches:
+            address = matches[0].get('address', '')
+            if not isinstance(address, str) or not re.fullmatch(r'0x[0-9a-fA-F]+', address):
+                raise ValueError('Invalid settings window address')
+            log.info('settings activation request=%s address=%s workspace=%s', request_id, address,
+                     matches[0].get('workspace'))
+            result = subprocess.run(['hyprctl', 'dispatch', 'focuswindow', 'address:'+address],
+                                    capture_output=True, text=True, timeout=2)
+            if result.returncode or result.stdout.strip() != 'ok':
+                raise RuntimeError('Settings focus dispatch failed: '+(result.stderr or result.stdout).strip())
+            for _ in range(5):
+                active = hypr_json('activewindow')
+                if not isinstance(active, dict): raise ValueError('Invalid Hyprland activewindow response')
+                if active.get('address') == address:
+                    log.info('settings activated request=%s address=%s', request_id, address)
+                    return
+                time.sleep(0.1)
+            raise RuntimeError('Settings focus was not confirmed by Hyprland')
+        if attempt < 9: time.sleep(0.1)
+    raise RuntimeError('Settings window did not map within the discovery budget; inspect QML logs')
+
+
+def send_ipc(action):
+    log = logger()
+    request_id = f'{os.getpid()}-{time.time_ns()}'
+    root = active_root()
+    log.info('ipc request=%s action=%s root=%s', request_id, action, root)
+    try:
+        result = subprocess.run(['qs', 'ipc', '-p', str(root/'qml'), 'call', 'sidebar', action],
+                                capture_output=True, text=True, timeout=5)
+        if result.stdout: print(result.stdout, end='')
+        if result.stderr: print(result.stderr, end='', file=sys.stderr)
+        log.info('ipc result request=%s action=%s returncode=%s stdout=%s stderr=%s',
+                 request_id, action, result.returncode, result.stdout.strip()[:1024], result.stderr.strip()[:1024])
+        if result.returncode: return result.returncode
+        if action == 'settings':
+            response = json.loads(result.stdout)
+            if not isinstance(response, dict): raise ValueError('Invalid settings IPC response')
+            if not response.get('visible'):
+                raise RuntimeError('Settings request rejected: '+str(response.get('reason', 'unknown')))
+            focus_settings(request_id)
+        return 0
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        log.exception('ipc failed request=%s action=%s', request_id, action)
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('action', choices=('start', 'supervise', 'foreground', 'stop', 'restart',
@@ -225,7 +295,7 @@ def main():
     if args.action == 'doctor':
         print(json.dumps(dict(version=VERSION, supervisorActive=(RUNTIME/'process.lock').exists() and lock_held(), instance=metadata(), log=str(STATE/'runtime.log')), indent=2), flush=True)
         return subprocess.call([sys.executable, str(ROOT/'scripts/backend.py'), 'doctor'])
-    return subprocess.run(['qs', 'ipc', '-p', str(active_root()/'qml'), 'call', 'sidebar', args.action], timeout=5).returncode
+    return send_ipc(args.action)
 
 
 if __name__ == '__main__':

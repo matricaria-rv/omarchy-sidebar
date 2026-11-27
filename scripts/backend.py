@@ -409,6 +409,40 @@ def verified_lua_bindings(binds):
     return verified if len(verified) == len(records) else set()
 
 
+def lua_binding_report(binds):
+    """Read-only evidence for opaque bindings; never expose or invoke callback bodies."""
+    records, owners = managed_lua_records(), verified_lua_bindings(binds)
+    return dict(provenanceVerified=bool(records), pairVerified=bool(owners),
+                source=str(ROOT/'hyprland.lua'), bindings=[dict(
+                    modmask=chord[0], key=chord[1], action=record['action'],
+                    description=record['description'], activeMatches=[dict(
+                        dispatcher=binding.get('dispatcher'), description=binding.get('description'),
+                        globalPlain=plain_global_lua_binding(binding))
+                        for binding in binds if binding_chord(binding) == chord])
+                    for chord, record in records.items()])
+
+
+def keyboard_warnings(config, options):
+    # XKB layout switching can consume a modifier before Hyprland matches the bind.
+    if 'grp:alt_shift_toggle' not in options.split(','):
+        return []
+    return [f'{config["behavior"][key]}: XKB grp:alt_shift_toggle consumes Alt/Shift; '
+            'this shortcut may not fire. Preserve Sidebar keys by choosing another layout switch '
+            '(for example grp:alts_toggle), or explicitly choose another Sidebar shortcut.'
+            for key in ('toggleKey', 'settingsKey')
+            if {'ALT', 'SHIFT'} <= set(normalize_shortcut(config['behavior'][key]).split(' + ')[:-1])]
+
+
+def read_keyboard_options():
+    result = subprocess.run(['hyprctl', '-j', 'getoption', 'input:kb_options'],
+                            capture_output=True, text=True, timeout=5)
+    if result.returncode: raise RuntimeError('Cannot inspect XKB options: '+(result.stderr or result.stdout).strip())
+    response = json.loads(result.stdout)
+    options = response.get('str') if isinstance(response, dict) else None
+    if not isinstance(options, str): raise ValueError('Invalid input:kb_options response')
+    return options
+
+
 def owned_binding(binding, lua_owners=None):
     if binding.get('dispatcher') == '__lua':
         if not isinstance(binding.get('description'), str):
@@ -458,6 +492,7 @@ def check_conflicts(config, binds=None):
                         'saved keys, managed include/commands, and unique global bindings. '
                         f'Inspect {ROOT / "hyprland.lua"} before changing your shortcuts. '
                         'Numeric callback IDs and descriptions alone are not proof.')
+            message += '\nLua ownership evidence: '+json.dumps(lua_binding_report(binds), ensure_ascii=False)
         pairs = available_shortcuts(binds, lua_owners)
         if pairs:
             toggle, settings = pairs[0]
@@ -472,6 +507,12 @@ def preflight(config):
     if not main.is_file() or main.is_symlink():
         raise RuntimeError('Integration requires a regular Hyprland user configuration file; use --no-integrate for a trial')
     check_conflicts(config)
+    try:
+        for warning in keyboard_warnings(config, read_keyboard_options()):
+            print('Warning: '+warning, file=sys.stderr)
+    except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+        # Extra diagnostics must not prevent a safe update when binds were inspected.
+        print('Warning: keyboard layout diagnostics unavailable: '+str(error), file=sys.stderr)
 
 
 def print_shortcuts():
@@ -684,13 +725,20 @@ def doctor():
     try:
         if config is None:
             raise ValueError('Fix config before checking shortcuts')
-        check_conflicts(config)
+        binds = read_bindings()
+        checks['luaBindings'] = lua_binding_report(binds)
+        check_conflicts(config, binds)
         result = subprocess.run(['hyprctl', 'configerrors'], capture_output=True, text=True, timeout=5)
         if result.returncode or result.stdout.strip() not in ('', 'ok'):
             raise RuntimeError(result.stdout.strip() or result.stderr.strip() or 'hyprctl failed')
         checks['hyprland'] = 'ok (IPC accessible, no shortcut conflicts or config errors)'
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
         checks['hyprland'] = str(error)
+    if config is not None:
+        try:
+            checks['keyboardWarnings'] = keyboard_warnings(config, read_keyboard_options())
+        except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+            checks['keyboardWarnings'] = str(error)
     print(json.dumps(checks, ensure_ascii=False, indent=2))
 
 

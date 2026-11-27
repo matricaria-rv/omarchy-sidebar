@@ -126,6 +126,21 @@ verified_lua_bindings додатково вимагає унікальну по�
 Це звірення походження за файлами й IPC, а не читання тіла callback: IPC його не
 розкриває, тож довільні динамічні зміни Lua неможливо повністю автентифікувати.
 Registry callbacks не викликаються й не аналізуються через debug/eval.
+lua_binding_report доступний у doctor та повідомленні про opaque conflict:
+показує успішність доказів за файлами, очікувані дії/клавіші й кількість активних
+збігів. Відсутність доказів не обходиться через --no-integrate або allowlist ID.
+preflight окремо перевіряє input:kb_options; конфлікт XKB — попередження,
+недоступність цієї додаткової діагностики не блокує безпечне оновлення.
+
+Керівний IPC проходить через runtime.send_ipc з request ID, журналюванням відповіді,
+stderr, коду завершення та timeout. QML журналює кожне отримання; settings повертає
+JSON visible/reused/reason. Settings.showSettings не скидає відкриту чернетку,
+знімає minimized і повідомляє visible/backingWindowVisible. CLI після відповіді
+чекає появи клієнта до 10 запитів clients, звіряє PID поточного shell і точний title,
+викликає focuswindow за валідованою hex-адресою та до 5 разів перевіряє activewindow.
+Використовується наявний workspace вікна; перенесення вікна або його пересоздання
+не потрібне. Межа кожного hyprctl — 2 с; IPC — 5 с. Помилка фокусу дає ненульовий
+код, запит відкриття не повторюється. Тіло callback і JSON конфігурації не логуються.
 
 Зміна toggleKey/settingsKey/autostart оновлює інтеграцію з rollback JSON і marker;
 інші налаштування не викликають hyprctl reload. uninstall зупиняє supervisor і прибирає
@@ -144,6 +159,9 @@ plugins/bar/Bar.qml та default/hypr/helpers.lua (лише читання).
 - [Hyprland v0.56.2: hl.bind та registry reference](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/config/lua/bindings/LuaBindingsToplevel.cpp)
 - [Hyprland v0.56.2: exec_cmd closure](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/config/lua/bindings/LuaBindingsDispatchers.cpp)
 - [Hyprland v0.56.2: формат binds JSON](https://github.com/hyprwm/Hyprland/blob/v0.56.2/src/debug/HyprCtl.cpp)
+- [Quickshell IpcHandler](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/IpcHandler/)
+- [Quickshell FloatingWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/FloatingWindow/)
+- [XKB keymap і стани модифікаторів](https://xkbcommon.org/doc/current/keymap-text-format-v1-v2.html)
 
 Автотести не замінюють графічне приймання; результати — VALIDATION.md,
 ручний сценарій та причини невизначеності — V0_2_TESTING.md.

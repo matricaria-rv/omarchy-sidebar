@@ -18,16 +18,27 @@ FloatingWindow {
     implicitHeight: Math.min(760, screen ? screen.height - 40 : 760)
     color: window.controller.background
     function showSettings() {
-        if (!window.controller.config) return;
+        console.info("settings show requested visible=" + visible);
+        if (!window.controller.config) {
+            console.warn("settings show rejected: configuration not loaded");
+            return {visible: false, reason: "configuration not loaded"};
+        }
         window.controller.close();
-        if (visible) return;
-        window.controller.saveStatus = "";
-        cell = 0;
-        dragged = null;
-        draggedIndex = -1;
-        draft = JSON.parse(JSON.stringify(window.controller.config));
+        const reused = visible;
+        if (!reused) {
+            window.controller.saveStatus = "";
+            cell = 0;
+            dragged = null;
+            draggedIndex = -1;
+            draft = JSON.parse(JSON.stringify(window.controller.config));
+        }
+        minimized = false;
         visible = true;
+        console.info("settings show result visible=" + visible + " reused=" + reused);
+        return {visible: visible, reused: reused};
     }
+    onVisibleChanged: console.info("settings visibility=" + visible)
+    onBackingWindowVisibleChanged: console.info("settings mapped=" + backingWindowVisible)
     function itemAt(index, currentRevision) {
         if (!draft || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return null;
         return draft.pages[0].items.find(i => i.row === Math.floor(index / draft.appearance.columns) && i.column === index % draft.appearance.columns) || null;
@@ -184,8 +195,14 @@ FloatingWindow {
                         delegate: RowLayout {
                             id: formRow3
                             required property var modelData
+                            Layout.fillWidth: true
                             Label { text: formRow3.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 250 }
-                            TextField { text: window.draft ? window.draft.behavior[formRow3.modelData.key] : ""; onTextEdited: window.draft.behavior[formRow3.modelData.key] = text }
+                            TextField {
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 480
+                                text: window.draft ? window.draft.behavior[formRow3.modelData.key] : ""
+                                onTextEdited: window.draft.behavior[formRow3.modelData.key] = text
+                            }
                         }
                     }
                     Label { text: "Формат: SUPER + SHIFT + Z. Конфліктні комбінації відхиляються."; color: window.controller.foreground }

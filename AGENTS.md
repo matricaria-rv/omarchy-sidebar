@@ -59,5 +59,9 @@ production-компонент. Не публікуйте новий запуск
 Backend має finite retry budget, watchdog і не replay save/launch. Журнал лишається
 після failure. Не вбивати всю Quickshell/Omarchy сесію через pkill.
 Зберігати schema version:1, pins і обрані keys. Нові параметри не стирають старих.
+XKB grp:alt_shift_toggle може споживати ALT/SHIFT; binds JSON сам по собі не
+підтверджує спрацьовування фізичної комбінації. Не переписувати input.lua мовчки.
+IPC settings має підтверджувати показ і фокус точного власного клієнта, зберігати
+відкриту чернетку. Успішний dispatch без перевірки activewindow не є доказом фокусу.
 Тема поточного Omarchy розташована в XDG_STATE_HOME/omarchy/current/theme;
 підтримувати legacy config path та наявний Waybar CSS, без редагування їхніх файлів.
