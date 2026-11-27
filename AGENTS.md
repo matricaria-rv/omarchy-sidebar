@@ -2,9 +2,9 @@
 
 ## Контекст
 
-Це Omarchy Sidebar v0.1: незалежний Quickshell/QML launcher для Hyprland.
+Це Omarchy Sidebar v0.2.0: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
-VALIDATION.md, AUDIT.md, FIRST_RUN.md, RETEST.md і ROADMAP.md. Основна документація українською, код та файли англійською.
+VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST описують історію v0.1. Основна документація українською, код та файли англійською.
 Не замінюйте Quickshell іншою технологією без прямої вказівки користувача.
 
 ## Інваріанти
@@ -29,7 +29,7 @@ VALIDATION.md, AUDIT.md, FIRST_RUN.md, RETEST.md і ROADMAP.md. Основна �
 у звичайному автоматичному тесті — використовуйте тимчасовий HOME/XDG_CONFIG_HOME.
 
 Після зміни логіки виконайте scripts/check.sh. Для налаштувань —
-scripts/smoke-settings.sh; для протоколу QML↔Python — scripts/smoke-backend.sh. Node.js — лише dev dependency. Для змін інтеграції
+scripts/smoke-settings.sh; для протоколу QML↔Python — scripts/smoke-backend.sh; для відновлення/тайм-аутів — scripts/smoke-session.sh. Node.js — лише dev dependency. Для змін інтеграції
 додайте сценарій rollback/idempotence. Для QML перевіряйте необхідні UI сценарії вручну,
 якщо доступний композитор; інакше явно зазначте обмеження.
 Після редагування реальної конфігурації Hyprland: hyprctl reload та configerrors.
@@ -48,3 +48,12 @@ offscreen smoke з роботою Wayland input mask чи справжніми �
 не Qt.resolvedUrl: зовнішні QML URL можуть бути qs-blackhole. Smoke має використовувати
 production-компонент. Не публікуйте новий запускник до завершення транзакції встановлення.
 Типові конфліктні hotkeys не замінюйте мовчки; пропонуйте live-перевірені пари та явні прапорці.
+
+Інваріанти v0.2: native Normal + exclusiveZone=0, без hardcoded bar height. Hidden
+не завершує процес. Default start — user service / detached supervisor, не exec qs у
+терміналі; flock один на користувача. Не вмикати нескінченний Restart=always.
+Backend має finite retry budget, watchdog і не replay save/launch. Журнал лишається
+після failure. Не вбивати всю Quickshell/Omarchy сесію через pkill.
+Зберігати schema version:1, pins і обрані keys. Нові параметри не стирають старих.
+Тема поточного Omarchy розташована в XDG_STATE_HOME/omarchy/current/theme;
+підтримувати legacy config path та наявний Waybar CSS, без редагування їхніх файлів.

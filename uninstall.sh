@@ -9,6 +9,9 @@ app_dir="$HOME/.local/share/omarchy-sidebar"
 for target in "$app_dir" "$app_dir/qml" "$app_dir/scripts"; do
   if [[ -L "$target" ]]; then echo "Refusing to uninstall through symlink: $target" >&2; exit 1; fi
 done
+if [[ -f "$app_dir/scripts/runtime.py" ]]; then
+  python3 "$app_dir/scripts/runtime.py" stop
+fi
 if [[ -f "$app_dir/scripts/backend.py" ]]; then
   args=(remove)
   [[ "${1:-}" != --offline ]] || args+=(--offline)

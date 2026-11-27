@@ -8,11 +8,11 @@ import "Navigation.js" as Navigation
 
 ShellRoot {
     id: app
-    property bool refreshing: false
-    readonly property bool ready: config !== null && backend.running
+    readonly property bool ready: config !== null && backend.running && backend.healthy
     property var config: null
     property var theme: ({background: "#1a1b26", foreground: "#c0caf5", accent: "#7aa2f7"})
     property string error: ""
+    property bool backendFault: false
     property string saveStatus: ""
     property string activeScreen: ""
     property string mode: "hidden"
@@ -22,17 +22,15 @@ ShellRoot {
     readonly property var items: config ? config.pages[0].items : []
     readonly property color background: appearance.autoTheme ? theme.background : (appearance.background || "#1a1b26")
     readonly property color foreground: appearance.autoTheme ? theme.foreground : (appearance.foreground || "#c0caf5")
+    readonly property real surfaceOpacity: appearance.followBarStyle ? (theme.opacity === undefined ? 1 : theme.opacity) : (appearance.opacity || 0.95)
+    readonly property real surfaceRadius: appearance.followBarStyle ? (theme.radius || 0) : (appearance.radius || 0)
+    readonly property int surfaceBorderWidth: appearance.followBarStyle ? (theme.borderWidth || 0) : 1
+    readonly property color surfaceBorderColor: appearance.followBarStyle ? (theme.borderColor || foreground) : accent
     readonly property color accent: appearance.autoTheme ? theme.accent : (appearance.accent || "#7aa2f7")
-    function request(action, value) {
-        if (!backend.running) { error = "Backend не працює. Перезапустіть панель."; return; }
-        if (action === "load") {
-            if (refreshing) return;
-            refreshing = true;
-        }
-        backend.write(JSON.stringify({action: action, config: value}) + "\n");
-    }
+    function request(action, value) { return backend.send(action, value); }
     function save(value) { saveStatus = "Збереження…"; request("save", value); }
-    function close() { mode = "hidden"; }
+    function close() { mode = "hidden"; } // Hiding never stops either process.
+    onModeChanged: console.info("sidebar mode=" + mode)
     function toggle() {
         if (mode === "keyboard") { close(); return; }
         if (!ready || !Quickshell.screens.length) return;
@@ -48,34 +46,23 @@ ShellRoot {
         if (item.kind === "desktop") {
             const entry = DesktopEntries.byId(item.desktopId);
             if (!entry) { error = "Програму видалено: " + item.name; return; }
-            request("launch", item);
-        } else Quickshell.execDetached(["/bin/sh", "-c", item.command]);
+        }
+        request("launch", item);
         close();
     }
-    BackendProcess {
+    BackendSession {
         id: backend
-        running: true
-        onStarted: { app.refreshing = false; app.request("load", null); }
-        onExited: (exitCode, exitStatus) => {
-            app.refreshing = false;
-            app.close();
-            app.error = "Backend завершився (код " + exitCode + "). Перезапустіть панель.";
-        }
-        stderr: SplitParser { onRead: data => console.warn("sidebar backend: " + data) }
-        stdout: SplitParser {
-            onRead: data => {
-                try {
-                    const result = JSON.parse(data);
-                    if (result.action === "load" || result.error) app.refreshing = false;
-                    if (result.error) { app.error = result.error; app.saveStatus = ""; }
-                    else {
-                        // Keep delegates stable during periodic reads of unchanged configuration.
-                        if (JSON.stringify(app.config) !== JSON.stringify(result.config)) app.config = result.config;
-                        app.theme = result.theme;
-                        if (result.action !== "load") app.error = "";
-                        if (result.action === "save") app.saveStatus = "Збережено.";
-                    }
-                } catch (e) { app.refreshing = false; app.error = String(e); }
+        onStarted: console.info("sidebar backend connection started")
+        onFinished: (code, status) => { app.close(); }
+        onFault: message => { app.backendFault = true; app.error = message; app.saveStatus = ""; }
+        onResponse: result => {
+            if (result.error) { app.backendFault = false; app.error = result.error; app.saveStatus = ""; }
+            else {
+                if (JSON.stringify(app.config) !== JSON.stringify(result.config)) app.config = result.config;
+                app.theme = result.theme;
+                if (result.action !== "load" || app.backendFault) app.error = "";
+                app.backendFault = false;
+                if (result.action === "save") app.saveStatus = "Збережено.";
             }
         }
     }
@@ -85,7 +72,7 @@ ShellRoot {
         function toggle(): void { app.toggle(); }
         function settings(): void { settingsWindow.showSettings(); }
         function hide(): void { app.close(); }
-        function status(): string { return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready}); }
+        function status(): string { return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.2.0"}); }
     }
     Connections {
         target: Quickshell

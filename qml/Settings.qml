@@ -151,12 +151,17 @@ FloatingWindow {
                             id: formRow1
                             required property var modelData
                             Label { text: formRow1.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
-                            SpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; window.cell = Math.min(window.cell, window.draft.appearance.columns * window.draft.appearance.rows - 1); window.revision++; } }
+                            SpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; if (formRow1.modelData.key === "radius") window.draft.appearance.followBarStyle = false; window.cell = Math.min(window.cell, window.draft.appearance.columns * window.draft.appearance.rows - 1); window.revision++; } }
                         }
+                    }
+                    CheckBox {
+                        text: "Наслідувати оформлення верхньої панелі (alpha, рамка, заокруглення)"
+                        checked: window.revision >= 0 && window.draft ? !!window.draft.appearance.followBarStyle : true
+                        onToggled: { window.draft.appearance.followBarStyle = checked; window.revision++; }
                     }
                     RowLayout {
                         Label { text: "Непрозорість"; color: window.controller.foreground; Layout.preferredWidth: 210 }
-                        Slider { from: 0.1; to: 1; value: window.draft ? window.draft.appearance.opacity : 0.95; onMoved: window.draft.appearance.opacity = value }
+                        Slider { from: 0.1; to: 1; value: window.draft ? window.draft.appearance.opacity : 0.95; onMoved: { window.draft.appearance.opacity = value; window.draft.appearance.followBarStyle = false; window.revision++; } }
                     }
                     CheckBox { text: "Кольори активної теми Omarchy"; checked: window.draft ? window.draft.appearance.autoTheme : true; onToggled: window.draft.appearance.autoTheme = checked }
                     Repeater {

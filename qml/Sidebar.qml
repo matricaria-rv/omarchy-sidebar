@@ -22,7 +22,8 @@ PanelWindow {
     anchors { top: true; bottom: true; right: true }
     implicitWidth: Math.min(screen ? screen.width : 1, (panel.a.columns || 3) * ((panel.a.iconSize || 48) + (panel.a.spacing || 0)) + (panel.a.spacing || 0) + 12)
     color: "transparent"
-    exclusionMode: ExclusionMode.Ignore
+    exclusionMode: ExclusionMode.Normal
+    exclusiveZone: 0 // Respect other surfaces without reserving space for this sidebar.
     WlrLayershell.namespace: "omarchy-sidebar"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: opened && panel.controller.mode === "keyboard" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -68,9 +69,9 @@ PanelWindow {
         id: surface
         width: panel.width; height: panel.height
         x: width * (1 - panel.reveal)
-        color: Qt.rgba(panel.controller.background.r, panel.controller.background.g, panel.controller.background.b, panel.a.opacity || 0.95)
-        radius: panel.a.radius || 0
-        border.color: panel.controller.accent; border.width: 1
+        color: Qt.rgba(panel.controller.background.r, panel.controller.background.g, panel.controller.background.b, panel.controller.surfaceOpacity)
+        radius: panel.controller.surfaceRadius
+        border.color: panel.controller.surfaceBorderColor; border.width: panel.controller.surfaceBorderWidth
         FocusScope {
             id: keyboard
             anchors.fill: parent

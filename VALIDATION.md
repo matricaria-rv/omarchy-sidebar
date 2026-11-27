@@ -1,5 +1,83 @@
 # Перевірки Omarchy Sidebar v0.1
 
+## Реліз v0.2.0 — 2026-11-27
+
+### Підтвердження користувача
+
+Користувач реально перевірив v0.1: панель запускається, обрані комбінації працюють,
+налаштування відкриваються, програми додаються й запускаються. Також повідомив про
+епізодичну зупинку у hidden. Це не є графічним прийманням нових змін v0.2.
+
+### Діагностика причини зупинки
+
+Виконано read-only coredumpctl list/info, огляд user journal, поточного стану та коду.
+Знайдені лише core 70765/70767 від 2026-11-26 18:42 — попередня тестова спроба без
+доступу до Wayland. Backtrace першого містить QGuiApplicationPrivate::createPlatformIntegration;
+ці SIGABRT не доводять причини нової зупинки прихованої панелі. Нового відповідного
+core/журналу Sidebar до v0.2 немає. Поточна вільна пам'ять не виключає минулого OOM.
+
+Код приховування змінює mode/reveal/mask, не викликає quit чи зупинку backend.
+Попередній start був foreground exec qs; залежність від термінала підтверджена кодом,
+але приписувати їй конкретну зупинку без часу/журналу не можна. Виправлено життєвий цикл
+і додано дані для доказової діагностики наступного випадку.
+
+### Пройдено автоматично
+
+- **54 Python unittest**, без пропусків у цьому середовищі; попередні 39 та 15 тестів v0.2.
+- Справжній supervisor із неграфічним fake qs: exit=23 записано й не перезапущено;
+  duplicate supervisor відхилено flock; targeted stop, foreground stop та detached
+  start→завершення launcher→restart перевірено реальними subprocess.
+- Окремі app cgroups через UWSM/systemd-run перевірено mock-тестом; справжня custom
+  команда пережила завершення backend у subprocess-тесті; завершений дочірній процес
+  в іншому тесті зібрано без zombie. Для GUI потрібен ручний stop check.
+- systemd-run command перевірено mock-тестом: Restart=no, PartOf graphical-session.target,
+  KillMode=control-group та session environment. Реальний user service не запускали.
+- Тема: сучасний state path, legacy fallback, shell overrides, локальні Waybar imports,
+  rgba/alpha/border/radius, цикли imports і некоректні bar дані.
+- Upgrade: старі pins, keys, spacing, opacity/radius лишаються; додано followBarStyle.
+  Власні legacy PATH/symlink/exec/sh/UWSM команди розпізнаються; сторонні відхиляються.
+- Інсталятор відмовляється оновлювати активний керований процес; JSON schema лишається 1.
+- **12 тверджень навігації**, bash -n, py_compile усіх scripts/tests Python, luac -p
+  згенерованих конфігів у складі тестів, строгий qmllint (-W 0, uncreatable-type=info).
+- `smoke-settings.sh`: реальний Settings.qml/операції моделі, SETTINGS_SMOKE_OK.
+- `smoke-backend.sh`: production BackendProcess, два layouts × повторний запуск,
+  persistence та AppId — чотири BACKEND_SMOKE_OK.
+- **smoke-session.sh** із production BackendSession:
+  once → один recovery і здоровий backend; always → рівно початковий процес + 3 retries,
+  після чого circuit відкритий; hang → watchdog і bounded termination; idle → offscreen
+  вікно приховано, а backend продовжує працювати. Отримано SESSION_RECOVERY_OK,
+  два SESSION_CIRCUIT_OK та SESSION_HIDDEN_ALIVE_OK. Тайм-аути/затримки в тесті скорочені.
+- `omarchy-sidebar version` повертає 0.2.0. git diff --check без помилок.
+
+### Локальний стиль і геометрія
+
+~/.config/waybar та packaged Waybar CSS відсутні. Встановлений Omarchy використовує
+omarchy-shell/Quickshell. Перевірено його Bar.qml, Commons Color/Style, theme shell.toml,
+user shell.toml і shell.json. Сучасний theme path знаходиться у ~/.local/state/omarchy,
+bar.background-alpha=1.0, повна поверхня без рамки/radius. Новий адаптер враховує це;
+існуючі розміри/відступи сітки й ручні значення не видаляються.
+
+Код Sidebar переведено на Normal/exclusiveZone=0 за документацією Layer Shell.
+Немає hardcoded bar height або власної позитивної exclusive zone. **Живу геометрію
+під верхньою панеллю, resize/scale/hotplug не перевірено.** Це приймається через V0_2_TESTING.md.
+
+### Межі
+
+hyprctl -j binds: Couldn't set socket timeout (2). User systemctl: Operation not permitted.
+Offscreen не реалізує PanelWindow/Layer Shell; IPC socket недоступний sandbox.
+Реальні Wayland-фокус/зарезервовані зони, переживання закриття UWSM terminal scope,
+реальна реєстрація user service і графічне оформлення ще не підтверджені.
+Неграфічний fake qs не замінює цих тестів. Випадкова зупинка не оголошується повністю
+усунутою без повторного живого спостереження. Основні Omarchy-конфігурації не змінені
+агентом; сервіс на справжньому робочому столі не активовано.
+
+Подальші тести, log collection та оновлення — V0_2_TESTING.md і README.md.
+
+---
+
+## Історія перевірок v0.1
+
+
 ## Останнє виправлення — 2026-11-27
 
 Повідомлення користувача про реальний тест: конфлікт SUPER+Z з arg=23 та помилка

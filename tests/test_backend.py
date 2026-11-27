@@ -17,6 +17,8 @@ class BackendTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.config = Path(self.temp.name) / '.config'
+        environment = patch.dict(os.environ, XDG_STATE_HOME=str(Path(self.temp.name)/'.state'), XDG_RUNTIME_DIR=str(Path(self.temp.name)/'.runtime'))
+        environment.start(); self.addCleanup(environment.stop)
         self.patches = [patch.object(b, 'CONFIG', self.config), patch.object(b, 'ROOT', self.config / 'omarchy-sidebar')]
         for p in self.patches:
             p.start()
@@ -99,6 +101,7 @@ class BackendTests(unittest.TestCase):
         with patch.dict(os.environ, XDG_DATA_HOME=str(data), XDG_DATA_DIRS='/nonexistent'), patch.object(b.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
             b.launch_desktop('nested-example')
             self.assertEqual(run.call_args.args[0], ['gio', 'launch', str(desktop)])
+            self.assertTrue(run.call_args.kwargs['start_new_session'])
             with self.assertRaises(ValueError): b.launch_desktop('../missing')
 
     def test_install_uninstall_isolated_home(self):

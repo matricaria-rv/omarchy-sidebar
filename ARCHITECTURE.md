@@ -1,129 +1,132 @@
-# Архітектура
+# Архітектура v0.2.0
 
-## Компоненти
+## Процеси та життєвий цикл
 
-- `qml/shell.qml`: стан програми, життєвий цикл Python-процесу, IPC, монітори,
-  запуск, тема, вибір іконок, окреме вікно налаштувань.
-- `qml/Sidebar.qml`: Layer Shell поверхня, input mask, анімація, hover timers,
-  фокус клавіатури, відображення розрідженої сітки, fullscreen guard.
-- `qml/Settings.qml`: три вкладки, незалежна JSON-чернетка, системний список,
-  внутрішній Drag/Drop, переміщення/обмін координат, форма параметрів.
-- `qml/Navigation.js`: чиста функція пошуку наступного зайнятого місця.
-- `scripts/backend.py`: стандартна бібліотека Python; JSON, перевірка даних,
-  атомарний запис, резервування, тема TOML, Hyprland integration, GIO launch.
-- `scripts/omarchy-sidebar`: старт/стоп та адресовані конкретному QML шляху IPC-команди.
-- `qml/BackendProcess.qml`: спільний production Process із Quickshell.shellPath("../scripts/backend.py").
-- `install.sh`: аргументи, залежності та перевірка версій; `scripts/install.py`:
-  preflight, staging/snapshot, інтеграція та запис JSON, публікація запускника останньою дією,
-  rollback коду/конфігів/запускника при помилці. `uninstall.sh`: користувацьке видалення.
-
-## Протокол
-
-Один довгоживучий Python-процес обмінюється JSON Lines через stdin/stdout.
-Запит: `{action: "load"|"save"|"launch", config: object|null}`.
-У save `config` — конфігурація; у launch — запис із desktopId.
-Відповідь: `{config, theme}` або `{error: string}`.
-`Process.write` подає запити, `SplitParser` читає цілі рядки.
-Один процес послідовно обробляє запити, уникаючи паралельних записів.
-Оновлення теми/конфігурації кожні 2 секунди, не більше одного незавершеного load;
-чернетка редактора не перезаписується. Завершення backend звільняє фокус і блокує відкриття.
-Зовнішній одночасний редактор JSON не захищається міжпроцесним lock: last writer wins.
-
-## Стан панелі
-
-`mode`: hidden / mouse / keyboard, `activeScreen`: ім’я монітора,
-`selected`: індекс запису у масиві items. Input mask прихованої поверхні
-залишає лише смугу активації. Частка відкриття reveal керує зміщенням прямокутника за праву межу;
-зміна ширини прихованої панелі не запускає її появу.
-Overlay + ExclusionMode.Ignore не резервує простору. При закритті input mask
-одразу звужується; візуальна частина завершує анімацію.
-KeyboardFocus.Exclusive вмикається лише у клавіатурному режимі відповідного монітора.
-Hyprland.monitorFor(screen).activeWorkspace.hasFullscreen керує блокуванням.
-
-## JSON v1
-
-```json
-{
-  "version": 1,
-  "appearance": {"columns": 3, "rows": 12, "iconSize": 48, "spacing": 12,
-    "opacity": 0.95, "radius": 16, "autoTheme": true,
-    "background": "#1a1b26", "foreground": "#c0caf5", "accent": "#7aa2f7"},
-  "behavior": {"toggleKey": "SUPER + Z", "settingsKey": "SUPER + SHIFT + Z",
-    "edgeWidth": 2, "edgeStart": 0, "edgeEnd": 100, "openDelay": 150,
-    "hideDelay": 300, "animationDuration": 180, "autostart": true,
-    "blockFullscreen": true},
-  "pages": [{"id": "main", "items": [
-    {"kind": "desktop", "desktopId": "org.example.App", "name": "App",
-     "icon": "org.example.App", "row": 1, "column": 2},
-    {"kind": "command", "name": "Script", "command": "~/bin/task",
-     "icon": "utilities-terminal", "row": 4, "column": 0}
-  ]}]
-}
+```text
+scripts/omarchy-sidebar → runtime.py start
+  → transient systemd --user service (основний режим)
+    → runtime.py supervise [user-wide flock]
+      → qs -n -p <root>/qml
+        → shell.qml / Sidebar.qml / Settings.qml
+        → BackendSession.qml
+          → BackendProcess.qml → python3 <root>/scripts/backend.py
 ```
 
-Координати незалежні від індексу. Колізії координат відхиляються.
-Позамежні записи зберігаються для повернення після збільшення сітки.
-Невідома версія/пошкоджений JSON не перезаписуються типовими даними.
-Тимчасовий файл створюється у тому самому каталозі з mode 0600, fsync і os.replace.
-Для наступних сторінок потрібна явна міграція/розширення validate та активний pageId.
+Якщо user bus недоступний, start створює від'єднаний supervisor через setsid і DEVNULL
+stdin. Це запасний режим; UWSM може прибрати процеси terminal scope, тому основний режим
+в Omarchy — справжній user service поза термінальною scope. Додаткові пакети/enable/linger
+не потрібні. graphical-session.target задає час життя сервісу; потрібні змінні Wayland,
+Hyprland, D-Bus, XDG і PATH передаються до unit аргументами, без shell-інтерполяції.
 
-## Інтеграція
+Єдина logical instance на користувача захищена flock у XDG_RUNTIME_DIR/omarchy-sidebar
+(за відсутності XDG_RUNTIME_DIR — під XDG_STATE_HOME/omarchy-sidebar).
+instance.json містить PID supervisor/Quickshell, root, час, версію й прапорець service.
+Запис атомарний. IPC з будь-якої нової копії адресує активний root. stop перевіряє PID
+і cmdline, завершує лише власний supervisor; fallback для v0.1 використовує qs kill
+тільки з конкретним QML-шляхом. restart — stop, потім start. Конкурентні start не
+створюють кілька Quickshell. Старі необліковані v0.1 треба зупинити при переході.
 
-Lua: `dofile` окремого файла з o.bind і o.launch_on_start.
-.conf: `source` окремого файла з bind та exec-once.
-Головний файл містить тільки позначений блок. Malformed markers і чужі generated-файли відхиляються. Конфлікти перевіряються за modmask/key
-фактичного `hyprctl -j binds`, власні команди розпізнаються за точним шляхом запускника, аргументом і dispatcher=exec.
-Порядок модифікаторів нормалізується, дублікати заборонені. Keycode-прив’язки потребують ручної перевірки.
-Зміни в налаштуваннях переписують інтеграцію лише за наявності installed marker
-і зміни toggleKey/settingsKey/autostart. Решта параметрів зберігаються без hyprctl.
-Після reload перевіряються configerrors; помилки відкочують змінені файли, JSON
-і installed marker зі збереженням прав. Інтеграція не підміняє symlink головного файла.
-Це операція з rollback, не миттєва атомарна заміна кількох файлів при аварії живлення.
-Резервні копії не видаляються автоматично. Інсталятор перевіряє залежності й активні
-комбінації до копіювання коду; оновлення зберігає попередні scripts/qml як *.bak.*.
-Команда doctor лише читає залежності/config/IPC і не створює конфіг та не виконує reload.
+Supervisor забирає stdout/stderr Quickshell, ставить timestamp і записує runtime.log
+з ротацією 2 MiB × (поточний + 3 backup), режим файла 0600. Фіксує вихідний код/сигнал,
+запитану зупинку та помилки запуску. Сам Quickshell не перезапускається автоматично:
+Restart=no і QS_DISABLE_CRASH_HANDLER=1. Ненульовий вихід лишає видимий failure.
+Після stop/crash прибирається процесна група shell/backend. У service-режимі Desktop Entry/GIO і власні команди запускаються через uwsm-app
+(або окремий systemd-run app service), щоб вийти із cgroup Sidebar. Сам setsid не
+виводить процес із cgroup. У fallback-режимі застосовуються окремі POSIX-сесії.
+Застосунки не повинні завершуватися разом із Sidebar. Це додатково перевіряється вручну для GUI.
 
-## Запуск програм
+## BackendSession і протокол
 
-Список і desktopId надає Quickshell DesktopEntries. GIO запускає вихідний .desktop,
-знайдений за XDG_DATA_HOME, потім XDG_DATA_DIRS із пріоритетом першого входження.
-Враховано вкладені шляхи Desktop Entry ID. Це потрібно, бо Quickshell 0.3 execute()
-за документацією не обробляє Terminal і всі field codes.
-Власна команда запускається явно через sh, системний Exec не передається до sh.
+BackendProcess визначає тільки справжній файловий шлях через
+Quickshell.shellPath("../scripts/backend.py"). Qt.resolvedUrl для зовнішнього Python
+не використовується — він може перетворитися на qrc:/qs-blackhole.
 
-## Перевірені API
+BackendSession володіє Process, stderr/stdout, pending-load, чергою та watchdog:
 
-Дата: 2026-11-26; локальна версія Quickshell 0.3.2, revision
-2b4501a282689792b62e94f3fb30d8f512324fe6 (Omarchy).
-Звірено офіційні документи серії 0.3 та встановлені .qmltypes.
+- JSON Lines: {action: load|save|launch, config: object|null}.
+- Відповідь: {config, theme, action} або {error, action}.
+- При запуску/відновленні надсилається тільки load. Невиконані save/launch не replay.
+- Періодичний load кожні 2 секунди працює й при прихованій панелі; є тільки один
+  незавершений load і максимум 8 запитів загалом.
+- 45 секунд без відповіді → запис помилки, SIGTERM, через 2 секунди SIGKILL за потреби.
+- Після exit — максимум три відновлення із затримками 1/2/4 секунди за життя сесії.
+  Після вичерпання потрібен ручний restart; успішна відповідь не скидає лічильник.
+- Семантична помилка JSON/config не дорівнює crash і не спричиняє restart loop.
+- Python пише службові повідомлення та traceback неочікуваних винятків лише в stderr;
+  stdout лишається JSON. Повний config і власні команди не журналюються навмисно.
 
+shell.qml отримує відповіді Session, зберігає останню конфігурацію/тему, відкриває
+вікна й IPC. Незмінний JSON не перебудовує делегати. Backend не healthy — панель
+звільняє фокус і лишається недоступною до успішної відповіді. Помилки видно в status/logs.
+
+## Панель і геометрія
+
+Окрема Sidebar поверхня на кожен монітор. mode: hidden/mouse/keyboard,
+activeScreen — ім'я активної поверхні; selected — індекс sparse item.
+Reveal переміщує прямокутник, а clickthrough mask у hidden залишає лише edge-зону.
+Приховування не змінює життєвий цикл й не викликає Qt.quit/Process.stop.
+Мишачий режим — keyboardFocus=None, клавіатурний — Exclusive до явного закриття.
+Таймери звіряють власника монітора; hotplug обробляється через screensChanged.
+
+v0.2: **ExclusionMode.Normal + exclusiveZone=0**, Overlay. Це враховує зарезервовані
+зони інших панелей, не додаючи власної. Вікно й hover-зона починаються в наданій
+композитором геометрії; висота Waybar не читається й не задається магічним числом.
+Layer Shell відповідає за монітор, логічні координати, scale і зміни зон.
+Якщо верхня панель не резервує зону, без іншого протоколу її межі автоматично не відомі.
+Поведінка на справжньому Hyprland очікує ручного приймання.
+
+## Тема та налаштування
+
+Backend theme() читає сучасний XDG_STATE_HOME/omarchy/current/theme і старий
+XDG_CONFIG_HOME/omarchy/current/theme; palette — colors.toml, bar roles — shell.toml
+із user overrides XDG_CONFIG_HOME/omarchy/shell.toml і shell.json bar.transparent.
+Локально верхня панель — omarchy-shell, без Waybar CSS; її повна поверхня плоска,
+без бордера/radius, alpha з bar.background-alpha.
+
+Якщо є XDG_CONFIG_HOME/waybar/style.css, обмежений парсер розгортає локальні @import
+(до 8 файлів, кожен до 1 MiB), @define-color й основні властивості */window#waybar.
+Підтримує #rrggbb, rgb/rgba, transparent; не емулює GTK CSS gradients/calc/alpha().
+Цикли імпорту й невірні значення не повинні ламати завантаження конфігурації.
+Відповідь theme містить background/foreground/accent, opacity/radius/borderWidth/borderColor/source.
+
+appearance.followBarStyle (новий bool, true за замовчуванням) застосовує bar chrome;
+старі opacity/radius залишаються збереженими й відновлюються при вимкненні опції.
+Ручна зміна opacity/radius вимикає followBarStyle. Палітра autoTheme і розміри/відступи
+сітки керуються незалежно. Іконки — звичайні системні Image без tint.
+
+## Дані та встановлення
+
+Реліз 0.2.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
+координати row/column не залежать від індексу, зменшення меж не видаляє записи.
+Валідація, mkstemp+fsync+replace і backup залишаються; кількох зовнішніх редакторів
+не серіалізуємо (last writer wins).
+
+install.sh перевіряє залежності й версії; install.py зберігає snapshots, готує код,
+застосовує конфіг та інтеграцію, публікує symlink останнім, відкочує відмови.
+Оновлення при активному керованому процесі відхиляється. Існуючі pins/комбінації
+не замінюються типовими, додається лише нове поле followBarStyle.
+
+Lua: окремий dofile з o.bind/o.launch_on_start; .conf: source з bind/exec-once.
+read_bindings читає live Hyprland, власні команди розпізнаються за нормалізованим
+точним executable/action: installed symlink, installed scripts, repo scripts, bare name
+через PATH, контрольовані exec/sh/uwsm обгортки. Description не є доказом ownership.
+Сторонні команди й workspace bindings не ігноруються. Keycode bindings потребують
+ручного зіставлення. Немає unbind чи мовчазного автоматичного вибору заміни.
+
+Зміна toggleKey/settingsKey/autostart оновлює інтеграцію з rollback JSON і marker;
+інші налаштування не викликають hyprctl reload. uninstall зупиняє supervisor і прибирає
+лише власні файли/позначений блок, залишаючи конфіг, журнали й backup.
+
+## API та докази
+
+Локально Quickshell 0.3.2. Звірено qmltypes, Omarchy Commons Color/Style,
+plugins/bar/Bar.qml та default/hypr/helpers.lua (лише читання).
+
+- [ExclusionMode](https://quickshell.org/docs/v0.3.0/types/Quickshell/ExclusionMode/)
 - [PanelWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/PanelWindow/)
-- [WlrLayershell](https://quickshell.org/docs/v0.3.0/types/Quickshell.Wayland/WlrLayershell/)
-- [Region](https://quickshell.org/docs/v0.3.0/types/Quickshell/Region/)
-- [DesktopEntry](https://quickshell.org/docs/v0.3.0/types/Quickshell/DesktopEntry/)
-- [IpcHandler](https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/IpcHandler/)
-- [HyprlandWorkspace](https://quickshell.org/docs/v0.3.0/types/Quickshell.Hyprland/HyprlandWorkspace/)
+- [Layer Shell exclusive zone](https://wayland.app/protocols/wlr-layer-shell-unstable-v1)
+- [Quickshell global](https://quickshell.org/docs/v0.3.0/types/Quickshell/Quickshell/)
+- [systemd.service](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)
 
-Lua інтеграція додатково звірена з локальними файлами користувача та
-/usr/share/omarchy/default/hypr. Це не заміняє живої перевірки на композиторі.
-
-## Виправлення шляхів і встановлення 2026-11-27
-
-Qt.resolvedUrl для файла за межами QML root не використовується: Quickshell може
-замінити такий URL на qrc:/qs-blackhole. Quickshell.shellPath повертає справжній
-файловий шлях із sibling scripts для репозиторію й встановленої копії.
-Smoke-тест копіює саме BackendProcess.qml, а не повторює спосіб формування шляху.
-
-Root shell.qml задає //@ pragma AppId org.omarchy.Sidebar. ShellId не змінюється:
-IPC і -n лишаються прив’язаними до шляху конфігурації. AppId не гарантує справність
-системного D-Bus/portal, їхні попередження потребують окремої живої перевірки.
-
-read_bindings читає hyprctl -j binds; check_conflicts показує всі колізії з dispatcher/arg.
-available_shortcuts пропонує пари з перевіреного snapshot, не вибираючи їх автоматично.
-install.sh --suggest-shortcuts є read-only, --toggle-key/--settings-key — явний вибір
-користувача. Обрана конфігурація перевіряється до зміни файлів і повторно при інтеграції.
-Backup коду створюється після успішного встановлення; на відмові повертаються snapshots.
-Після успішного --no-integrate наявна інтеграція лишається такою, як була.
-
-API звірено повторно: [Quickshell.shellPath/shellDir](https://quickshell.org/docs/v0.3.0/types/Quickshell/Quickshell/)
-та [AppId pragma](https://quickshell.org/docs/v0.3.2/guide/advanced/).
+Автотести не замінюють графічне приймання; результати — VALIDATION.md,
+ручний сценарій та причини невизначеності — V0_2_TESTING.md.

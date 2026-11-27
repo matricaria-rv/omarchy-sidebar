@@ -13,12 +13,14 @@ import sys
 import tempfile
 import time
 import tomllib
+import traceback
+import threading
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
-    'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7'},
+    'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True},
     'behavior': {'toggleKey': 'SUPER + Z', 'settingsKey': 'SUPER + SHIFT + Z',
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
     'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True},
@@ -55,7 +57,7 @@ def validate(value):
     b = result['behavior']
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('autoTheme',):
+    for key in ('autoTheme', 'followBarStyle'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('autostart', 'blockFullscreen'):
@@ -131,14 +133,105 @@ def load():
     return validate(json.loads(path.read_text(encoding='utf-8')))
 
 
-def theme():
-    colors = {}
+def read_toml(path):
     try:
-        colors = tomllib.loads((CONFIG / 'omarchy/current/theme/colors.toml').read_text())
+        return tomllib.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
+        return {}
+
+
+def css_color(value, variables):
+    for _ in range(8):
+        if value.startswith('@'):
+            value = variables.get(value[1:], '').strip()
+        else:
+            break
+    if re.fullmatch(r'#[0-9a-fA-F]{6}', value):
+        return value, 1.0
+    match = re.fullmatch(r'rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)', value)
+    if match:
+        rgb = [int(match[i]) for i in (1, 2, 3)]
+        alpha = float(match[4] or 1)
+        if all(0 <= part <= 255 for part in rgb) and 0 <= alpha <= 1:
+            return '#' + ''.join(f'{part:02x}' for part in rgb), alpha
+    if value == 'transparent':
+        return '#000000', 0.0
+    return None
+
+
+def read_css(path, seen=None):
+    seen = set() if seen is None else seen
+    path = path.resolve()
+    if path in seen or len(seen) >= 8:
+        return ''
+    seen.add(path)
+    try:
+        if path.stat().st_size > 1024*1024: return ''
+        content = re.sub(r'/\*.*?\*/', '', path.read_text(), flags=re.S)
+    except (OSError, ValueError):
+        return ''
+    def include(match):
+        target = match[1]
+        if '://' in target: return ''
+        return read_css(path.parent / target, seen)
+    return re.sub(r'@import\s+["\']([^"\']+)["\']\s*;', include, content)
+
+
+def theme():
+    state = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state')))
+    directories = [CONFIG/'omarchy/current/theme', state/'omarchy/current/theme']
+    directory = next((p for p in reversed(directories) if (p/'colors.toml').is_file()), directories[0])
+    palette = read_toml(directory/'colors.toml')
+    result = {k: palette[k] if isinstance(palette.get(k), str) and re.fullmatch(r'#[0-9a-fA-F]{6}', palette[k])
+              else DEFAULT['appearance'][k] for k in ('background', 'foreground', 'accent')}
+    # Current Omarchy bar is a flat, borderless surface. Preserve grid preferences separately.
+    result.update(opacity=1.0, radius=0, borderWidth=0, borderColor=result['foreground'], source=str(directory))
+    shell = read_toml(directory/'shell.toml')
+    user_shell = read_toml(CONFIG/'omarchy/shell.toml')
+    bar = dict(shell['bar']) if isinstance(shell.get('bar'), dict) else {}
+    if isinstance(user_shell.get('bar'), dict): bar.update(user_shell['bar'])
+    for key, target in (('background', 'background'), ('text', 'foreground')):
+        parsed = css_color(str(bar.get(key, '')), {})
+        if parsed: result[target] = parsed[0]
+    alpha = bar.get('background-alpha', 1.0)
+    if isinstance(alpha, (int, float)) and 0 <= alpha <= 1: result['opacity'] = alpha
+    try:
+        config = json.loads((CONFIG/'omarchy/shell.json').read_text())
+        if config.get('bar', {}).get('transparent'): result['opacity'] = 0.0
+    except (OSError, ValueError, AttributeError):
         pass
-    return {k: colors[k] if isinstance(colors.get(k), str) and re.fullmatch(r'#[0-9a-fA-F]{6}', colors[k])
-            else DEFAULT['appearance'][k] for k in ('background', 'foreground', 'accent')}
+    css_path = CONFIG/'waybar/style.css'
+    if css_path.is_file():
+        content = read_css(css_path)
+        variables = dict(re.findall(r'@define-color\s+([\w-]+)\s+([^;]+);', content))
+        content = re.sub(r'@define-color\s+[\w-]+\s+[^;]+;', '', content)
+        declarations = {}
+        for selector, body in re.findall(r'([^{}]+)\{([^{}]*)\}', content):
+            if any(part.strip() in ('*', '#waybar', 'window#waybar') for part in selector.split(',')):
+                declarations.update(dict(re.findall(r'([\w-]+)\s*:\s*([^;]+);', body)))
+        parsed = css_color(declarations.get('background-color', declarations.get('background', '')).strip(), variables)
+        if parsed: result['background'], result['opacity'] = parsed
+        parsed = css_color(declarations.get('color', '').strip(), variables)
+        if parsed: result['foreground'] = parsed[0]
+        for key, target in (('border-radius', 'radius'), ('border-width', 'borderWidth')):
+            value = declarations.get(key, '0').strip()
+            if re.fullmatch(r'\d+(?:px)?', value): result[target] = int(value.removesuffix('px'))
+        border = declarations.get('border', '')
+        if border == 'none': result['borderWidth'] = 0
+        elif border:
+            match = re.search(r'(\d+)px', border)
+            if match: result['borderWidth'] = int(match[1])
+            for color in re.findall(r'#[0-9a-fA-F]{6}|@[\w-]+', border):
+                parsed = css_color(color, variables)
+                if parsed: result['borderColor'] = parsed[0]
+        parsed = css_color(declarations.get('border-color', '').strip(), variables)
+        if parsed: result['borderColor'] = parsed[0]
+        opacity = declarations.get('opacity', '').strip()
+        try:
+            if opacity and 0 <= float(opacity) <= 1: result['opacity'] *= float(opacity)
+        except ValueError: pass
+        result['source'] = str(css_path)
+    return result
 
 
 SHORTCUT_PAIRS = [
@@ -159,13 +252,31 @@ def read_bindings():
 
 
 def owned_binding(binding):
+    if binding.get('dispatcher') not in ('exec', 'execr'):
+        return False
     try:
         command = shlex.split(binding.get('arg', ''))
-    except ValueError:
+        for _ in range(4):
+            if command[:1] == ['exec']:
+                command = command[1:]
+            elif command and command[0] in ('uwsm-app', '/usr/bin/uwsm-app') and '--' in command:
+                command = command[command.index('--')+1:]
+            elif command[:3] == ['uwsm', 'app', '--']:
+                command = command[3:]
+            elif len(command) == 3 and command[0] in ('sh', 'bash', '/bin/sh', '/bin/bash', '/usr/bin/sh', '/usr/bin/bash') and command[1] in ('-c', '-lc'):
+                command = shlex.split(command[2])
+            else:
+                break
+    except (ValueError, TypeError):
         return False
-    return (binding.get('dispatcher') == 'exec' and len(command) == 2
-            and command[0] == str(Path.home() / '.local/bin/omarchy-sidebar')
-            and command[1] in ('toggle', 'settings'))
+    if len(command) != 2 or command[1] not in ('toggle', 'settings'):
+        return False
+    executable = command[0].replace('${HOME}/', str(Path.home())+'/').replace('$HOME/', str(Path.home())+'/')
+    if executable == 'omarchy-sidebar':
+        executable = shutil.which(executable) or ''
+    candidates = [Path.home()/'.local/bin/omarchy-sidebar', Path.home()/'.local/share/omarchy-sidebar/scripts/omarchy-sidebar',
+                  Path(__file__).resolve().parent/'omarchy-sidebar']
+    return bool(executable) and any(Path(executable).expanduser().resolve() == p.resolve() for p in candidates)
 
 
 def shortcut_collisions(shortcut, binds):
@@ -328,6 +439,35 @@ def shlex_command(path, action):
     return shlex.quote(path) + ' ' + action
 
 
+def application_command(command):
+    # A new POSIX session does not escape a systemd cgroup. Launch GUI apps outside
+    # the Sidebar service so KillMode=control-group never terminates them on stop.
+    if os.environ.get('OMARCHY_SIDEBAR_SERVICE') != '1':
+        return command
+    if shutil.which('uwsm-app'):
+        return ['uwsm-app', '--'] + command
+    wrapper = ['systemd-run', '--user', '--quiet', '--collect', '--service-type=exec']
+    for key in ('PATH', 'WAYLAND_DISPLAY', 'DISPLAY', 'HYPRLAND_INSTANCE_SIGNATURE',
+                'XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_DATA_DIRS',
+                'DBUS_SESSION_BUS_ADDRESS'):
+        if key in os.environ: wrapper.append('--setenv='+key+'='+os.environ[key])
+    return wrapper + ['--'] + command
+
+
+def launch_command(command):
+    if not isinstance(command, str) or not command.strip() or '\0' in command:
+        raise ValueError('Invalid custom command')
+    raw = ['/bin/sh', '-c', command]
+    wrapped = application_command(raw)
+    if wrapped != raw:
+        result = subprocess.run(wrapped, capture_output=True, text=True, timeout=10, start_new_session=True)
+        if result.returncode: raise RuntimeError(result.stderr.strip() or 'Application scope launch failed')
+    else:
+        child = subprocess.Popen(raw, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+        threading.Thread(target=child.wait, daemon=True).start()
+
+
 def launch_desktop(desktop_id):
     """Use GIO for Desktop Entry field codes, Terminal and D-Bus activation."""
     roots = [Path(os.environ.get('XDG_DATA_HOME', str(Path.home() / '.local/share')))]
@@ -337,7 +477,7 @@ def launch_desktop(desktop_id):
         for path in sorted(applications.rglob('*.desktop')):
             identifier = str(path.relative_to(applications)).replace('/', '-')
             if identifier == desktop_id or identifier.removesuffix('.desktop') == desktop_id:
-                result = subprocess.run(['gio', 'launch', str(path)], capture_output=True, text=True, timeout=10)
+                result = subprocess.run(application_command(['gio', 'launch', str(path)]), capture_output=True, text=True, timeout=10, start_new_session=True)
                 if result.returncode:
                     raise RuntimeError(result.stderr.strip() or 'Application launch failed')
                 return
@@ -359,7 +499,9 @@ def handle(request):
     if not isinstance(request, dict) or request.get('action') not in ('load', 'save', 'launch'):
         raise ValueError('Unknown backend action')
     if request['action'] == 'launch':
-        launch_desktop(request['config']['desktopId'])
+        item = request['config']
+        if item.get('kind', 'desktop') == 'command': launch_command(item['command'])
+        else: launch_desktop(item['desktopId'])
     if request['action'] == 'save':
         config = validate(request['config'])
         previous = load()
@@ -416,12 +558,20 @@ def main():
         else:
             raise ValueError('Unknown backend command')
         return
+    print(f'backend ready pid={os.getpid()}', file=sys.stderr, flush=True)
     for line in sys.stdin:
+        request = None
         try:
-            result = handle(json.loads(line))
+            request = json.loads(line)
+            result = handle(request)
         except Exception as error:
-            result = {'error': str(error)}
+            action = request.get('action') if isinstance(request, dict) else '<invalid>'
+            print(f'backend request action={action}: {type(error).__name__}: {error}', file=sys.stderr, flush=True)
+            if not isinstance(error, (OSError, ValueError, RuntimeError, subprocess.SubprocessError)):
+                traceback.print_exc(file=sys.stderr)
+            result = {'error': str(error), 'action': action}
         print(json.dumps(result, ensure_ascii=False), flush=True)
+    print('backend stdin closed; exiting normally', file=sys.stderr, flush=True)
 
 
 if __name__ == '__main__':

@@ -118,7 +118,7 @@ class AuditTests(unittest.TestCase):
         path = self.config/'omarchy/current/theme/colors.toml'
         path.parent.mkdir(parents=True)
         path.write_text('background = 12\nforeground = "#abcdef"\naccent = "bad"\n')
-        self.assertEqual(b.theme(), dict(background=b.DEFAULT['appearance']['background'], foreground='#abcdef', accent=b.DEFAULT['appearance']['accent']))
+        self.assertEqual({k:b.theme()[k] for k in ('background','foreground','accent')}, dict(background=b.DEFAULT['appearance']['background'], foreground='#abcdef', accent=b.DEFAULT['appearance']['accent']))
 
     def test_real_json_lines_roundtrip_and_error_recovery(self):
         config = copy.deepcopy(b.DEFAULT)

@@ -102,7 +102,7 @@ class InstallationTests(unittest.TestCase):
         self.assertFalse((b.ROOT/'installed').exists())
         result=self.run_install('--no-integrate')
         self.assertEqual(result.returncode,0,result.stderr)
-        self.assertIn('exec qs -n',script.read_text())
+        self.assertIn('scripts/runtime.py',script.read_text())
         self.assertTrue(list(script.parent.parent.glob('scripts.bak.*')))
 
     def test_publication_failure_rolls_back_new_install(self):
@@ -125,7 +125,7 @@ class InstallationTests(unittest.TestCase):
         link=Path(self.temp.name)/'launcher';link.symlink_to(root/'scripts/omarchy-sidebar')
         fake_bin=Path(self.temp.name)/'bin';fake_bin.mkdir()
         capture=Path(self.temp.name)/'calls'
-        qs=fake_bin/'qs'
+        qs=fake_bin/'python3'
         qs.write_text('#!/usr/bin/python3\nimport json,os,sys\nwith open(os.environ["SIDEBAR_TEST_CALLS"],"a") as f: f.write(json.dumps(sys.argv[1:])+"\\n")\n')
         qs.chmod(0o755)
         env=dict(os.environ, PATH=str(fake_bin)+os.pathsep+os.environ['PATH'],SIDEBAR_TEST_CALLS=str(capture))
@@ -133,7 +133,7 @@ class InstallationTests(unittest.TestCase):
             subprocess.run([str(link),action],env=env,cwd='/',check=True)
         calls=[json.loads(line) for line in capture.read_text().splitlines()]
         expected=str(root/'qml')
-        self.assertEqual(calls[0],['-n','-p',expected])
+        self.assertEqual(calls[0],[str(root/'scripts/runtime.py'),'start'])
         self.assertEqual(calls[0],calls[1]);self.assertEqual(calls[0],calls[3])
-        self.assertEqual(calls[2],['kill','-p',expected])
-        self.assertEqual(calls[4],['ipc','-p',expected,'call','sidebar','status'])
+        self.assertEqual(calls[2],[str(root/'scripts/runtime.py'),'stop'])
+        self.assertEqual(calls[4],[str(root/'scripts/runtime.py'),'status'])

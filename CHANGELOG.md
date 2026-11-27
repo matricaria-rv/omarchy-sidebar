@@ -1,5 +1,25 @@
 # Історія змін
 
+## 0.2.0 — 2026-11-27
+
+- start відокремлено від термінала: transient systemd user service з передаванням
+  Hyprland environment або явний setsid fallback, спільне блокування дублів.
+- Додано restart, logs/--follow, foreground, version і runtime-дані doctor/status.
+- Постійний журнал із ротацією, PID, кодом/сигналом завершення та stderr;
+  Quickshell не перезапускається автоматично й не приховує failure циклом.
+- BackendSession відновлює Python максимум тричі, має backoff 1/2/4 s, watchdog 45 s
+  і обмежену чергу. Незавершені save/launch не повторюються.
+- Приховування лишається зміною стану; додано offscreen idle/hidden lifetime test.
+- Overlay переведено на Normal + exclusiveZone=0 для врахування верхньої панелі
+  без власної reserved zone або жорстко заданої висоти Waybar.
+- Виправлено шлях сучасної теми Omarchy в XDG_STATE_HOME; додано bar style і простий
+  Waybar CSS reader, followBarStyle з поверненням збережених manual opacity/radius.
+- Розширено точне розпізнавання власних старих binding-команд, PATH і UWSM обгорток.
+- Збережено sparse grid, кольорові іконки, користувацькі pins/keys і JSON schema v1.
+- Додано тести supervisor/service command, restart/dedup/logging, style/migration і
+  bounded backend recovery. Причина попереднього випадкового завершення не встановлена;
+  нова геометрія й systemd integration очікують реального графічного приймання.
+
 ## Виправлення першого реального тесту — 2026-11-27
 
 - Замінено Qt.resolvedUrl зовнішнього backend на Quickshell.shellPath у BackendProcess.qml.

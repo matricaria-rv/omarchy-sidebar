@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Stage user files, integrate, then publish the launcher; restore on failure."""
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -33,6 +34,16 @@ def install(project, integrate=True, toggle_key=None, settings_key=None):
     app = Path.home() / '.local/share/omarchy-sidebar'
     launcher = Path.home() / '.local/bin/omarchy-sidebar'
     target = app / 'scripts/omarchy-sidebar'
+    state = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state')))
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR', str(state/'omarchy-sidebar'))) / 'omarchy-sidebar'
+    lock_path = runtime/'process.lock'
+    if lock_path.exists():
+        with lock_path.open('a') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise RuntimeError('Sidebar is running. Run omarchy-sidebar stop before updating.')
+
     for path in (app, app / 'qml', app / 'scripts'):
         if path.is_symlink():
             raise RuntimeError(f'Refusing to install through symlink: {path}')
