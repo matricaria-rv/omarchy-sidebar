@@ -1,4 +1,4 @@
-# Архітектура v0.3.0
+# Архітектура v0.3.1
 
 ## Процеси та життєвий цикл
 
@@ -96,7 +96,7 @@ appearance.followBarStyle (новий bool, true за замовчуванням
 
 ## Дані та встановлення
 
-Версія 0.3.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
+Версія 0.3.1, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
 координати row/column не залежать від індексу, зменшення меж не видаляє записи.
 Валідація, mkstemp+fsync+replace і backup залишаються; кількох зовнішніх редакторів
 не серіалізуємо (last writer wins).
@@ -218,3 +218,50 @@ plugins/bar/Bar.qml та default/hypr/helpers.lua (лише читання).
 
 Автотести не замінюють графічне приймання; результати — VALIDATION.md,
 ручний сценарій та причини невизначеності — V0_2_TESTING.md.
+
+
+## Редактор та каталог v0.3.1
+
+Settings має SplitView, дві ліві підвкладки та окремий GridEditor праворуч. Властивості
+не беруть участі у вертикальному layout сітки. GridEditor рахує geometry у логічних
+координатах scroll content: cellSize=max(56,iconSize+24), gap=12, pitch=cellSize+gap.
+Gap hit areas існують лише між рядами; підтвердження створює/переміщує лінію лише ЛКМ.
+placing/movingSeparatorId/hoverGap — UI-стан. previewSeparator повертає копію,
+не мутує JSON; Esc скидає режим. Контекстне меню та ширша зона вибору існують лише
+в редакторі, не у runtime SeparatorLine.
+
+Причина stale deletion v0.3.0: splice змінював той самий JS-масив, модель могла
+не отримати повідомлення, а вибір за індексом залежав від перебудови. Тепер
+separators повертає slice, видалення присвоює filter-масив, вибір/меню працюють з id.
+migrate_separators додає відсутні UUID5 з індексу/старих даних, autoColor — за
+наявністю ручного color. load мігрує лише пам’ять; save записує нові поля. Порожній
+список не додається. Дубль/невалідний явний ID відхиляється.
+
+autoColor не стирає color. SeparatorLine використовує ефективний theme.foreground
+(separatorForeground у shell), незалежно від manual foreground Sidebar. Один
+компонент малює grid/runtime/preview; opacity застосовується один раз. При першому
+переході до manual порожній color ініціалізується foreground; явний manual вимагає #rrggbb.
+
+IconPicker належить Settings і повертає рядок chosen(value). Власник зберігає
+iconTarget — справжній об’єкт чернетки. Signal(var target) навмисно не використано:
+QML QVariantMap може копіювати об’єкт. Поки Picker відкритий, батьківський редактор
+і save заблоковані. F10/showSettings скасовує непідтверджений Picker, зберігаючи draft.
+
+scripts/icon_catalog.py — окремий finite worker, не частина довгоживучого backend.
+Читає метадані: XDG_DATA_HOME/icons, XDG_DATA_DIRS/icons, ~/.icons, pixmaps,
+index.theme Directories/ScaledDirectories/Context/Inherits. Цикли успадкування
+обмежені visited set. Пріоритет: активна/батьківські теми, hicolor, інші встановлені;
+одна назва на всі розміри. Theme визначається з Qt/GTK/KDE user settings або gsettings
+(timeout 2 s). Кінцевий preview/symbolic lookup використовує Quickshell.hasThemeIcon/
+iconPath — фактичний Qt provider. Унікальний ресурс іншої теми повертається file URL
+для import-on-save; також дозволено системний XPM. Нових Python dependencies немає.
+
+Worker передає до 256 записів на рядок JSON, зображень не декодує. Пошук має debounce
+100 ms. GridView віртуалізує delegates з cacheBuffer=100, images async/sourceSize=48/56.
+Процес сканує один раз на відкриття, закривається з Picker, не перезапускається циклічно.
+Malformed metadata пропускається; дерева без index не обходять symlink-директорії
+та мають depth limit 5. Native dialogs і live scale/Hyprland — ручне приймання.
+
+Джерела API: [Icon Theme Specification](https://specifications.freedesktop.org/icon-theme/latest/),
+[SplitView](https://doc.qt.io/qt-6/qml-qtquick-controls-splitview.html),
+[GridView](https://doc.qt.io/qt-6/qml-qtquick-gridview.html).

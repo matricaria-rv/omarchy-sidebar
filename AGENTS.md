@@ -2,10 +2,11 @@
 
 ## Контекст
 
-Це Omarchy Sidebar v0.3.0: незалежний Quickshell/QML launcher для Hyprland.
+Це Omarchy Sidebar v0.3.1: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
 VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST описують історію v0.1. Основна документація українською, код та файли англійською.
 Нові сценарії папок/іконок/перегородок — V0_3_TESTING.md.
+Редактор/Icon Picker — V0_3_1_TESTING.md.
 Не замінюйте Quickshell іншою технологією без прямої вказівки користувача.
 
 ## Інваріанти
@@ -32,6 +33,11 @@ VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST опи�
   icon — стандартна, customIcon — override. Після save приймати канонічні icon refs.
 - Зберігати JSON version:1. Старий config без нових необов’язкових полів не
   переписувати при load і не мігрувати keys/appearance через додавання нових типів.
+- Вибирати/видаляти перегородки за id, не індексом. Моделі JS-масивів замінювати
+  новими slice/filter, щоб Repeater отримував повідомлення. Preview — лише UI-стан;
+  Esc не змінює дані, autoColor не стирає color.
+- Icon Picker повертає лише рядок override; власник змінює оригінальну чернетку.
+  var-аргументи QML сигналів можуть копіювати map, втрачаючи зв’язок з оригіналом.
 
 ## Робочий процес
 
@@ -42,7 +48,9 @@ VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST опи�
 у звичайному автоматичному тесті — використовуйте тимчасовий HOME/XDG_CONFIG_HOME.
 
 Після зміни логіки виконайте scripts/check.sh. Для налаштувань —
-scripts/smoke-settings.sh; для протоколу QML↔Python — scripts/smoke-backend.sh; для відновлення/тайм-аутів — scripts/smoke-session.sh. Node.js — лише dev dependency. Для змін інтеграції
+scripts/smoke-settings.sh, а для редактора/Picker також probes editor-input-smoke та
+icon-picker-smoke цієї команди; для протоколу QML↔Python — scripts/smoke-backend.sh;
+для відновлення/тайм-аутів — scripts/smoke-session.sh. QtTest/Node.js — лише dev dependencies. Для змін інтеграції
 додайте сценарій rollback/idempotence. Для QML перевіряйте необхідні UI сценарії вручну,
 якщо доступний композитор; інакше явно зазначте обмеження.
 Після редагування реальної конфігурації Hyprland: hyprctl reload та configerrors.

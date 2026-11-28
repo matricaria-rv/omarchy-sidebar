@@ -1,6 +1,9 @@
-# Подальший розвиток після v0.3.0
+# Подальший розвиток після v0.3.1
 
 ## Обов’язкове ручне приймання
+
+- Виконати V0_3_1_TESTING.md: Icon Picker, SplitView, placement/move/context delete,
+  autoColor, live scale/scroll. Qt offscreen input перевірено автоматично.
 
 - Виконати V0_3_TESTING.md: native/fallback dialogs, folder click/Enter, реальний
   файловий менеджер, локальні іконки після перенесення оригіналу, редактор перегородок.
@@ -21,6 +24,8 @@
 - PKGBUILD після графічного приймання.
 
 ## Виконано
+
+- v0.3.1: Icon Picker, ліві властивості, placement/move preview, ID, видалення та autoColor.
 
 - v0.3.0: folder, локальні/системні overrides іконок із копіями у конфігурації,
   незалежні separators та редактор властивостей. Автоматично перевірено; нові

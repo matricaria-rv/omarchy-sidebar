@@ -127,7 +127,7 @@ PanelWindow {
                             required property var modelData
                             entry: modelData; areaWidth: gridScroll.contentWidth
                             pitch: panel.a.iconSize + panel.a.spacing; gap: panel.a.spacing
-                            themeColor: panel.controller.foreground
+                            themeColor: panel.controller.separatorForeground
                         }
                     }
                 }

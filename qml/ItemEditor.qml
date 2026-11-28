@@ -11,12 +11,16 @@ Frame {
     required property color accent
     property string iconRoot: ""
     property int revision: 0
+    property color separatorForeground: foreground
     readonly property bool separator: !!entry && entry.kind === "separator"
     signal changed()
+    signal pickIconRequested()
     function value(key, fallback) { return revision >= 0 && entry && entry[key] !== undefined ? entry[key] : fallback; }
     function update(key, value) { if (entry) { entry[key] = value; changed(); } }
     function resetIcon() { if (entry) { delete entry.customIcon; changed(); } }
     function chooseFolder() { folderDialog.open(); }
+    function chooseIcon() { if (entry) pickIconRequested(); }
+    function closeDialogs() { folderDialog.close(); iconDialog.close(); }
     function folderFromUrl(url) { return decodeURIComponent(url.toString().replace(/^file:\/\/(localhost)?/, "")); }
     Dialogs.FolderDialog {
         id: folderDialog
@@ -50,6 +54,10 @@ Frame {
         RowLayout {
             visible: !editor.separator
             TextField { Layout.fillWidth: true; placeholderText: "Системна іконка або шлях до файлу"; text: editor.value("customIcon", ""); onTextEdited: editor.update("customIcon", text) }
+        }
+        RowLayout {
+            visible: !editor.separator
+            Button { text: "Іконки…"; onClicked: editor.chooseIcon() }
             Button { text: "Файл…"; onClicked: iconDialog.open() }
             Button { text: "Стандартна"; onClicked: editor.resetIcon() }
         }
@@ -82,13 +90,20 @@ Frame {
                     }
                 }
             }
-            TextField { Layout.columnSpan: 2; Layout.fillWidth: true; placeholderText: "Колір #rrggbb; порожній = тема"; text: editor.value("color", ""); onTextEdited: editor.update("color", text) }
-            Button { Layout.columnSpan: 2; text: "Колір теми"; onClicked: editor.update("color", "") }
+            CheckBox {
+                Layout.columnSpan: 4; text: "Автоматичний колір теми"
+                checked: editor.value("autoColor", !editor.value("color", ""))
+                onToggled: {
+                    if (!checked && !editor.value("color", "")) editor.update("color", editor.separatorForeground.toString());
+                    editor.update("autoColor", checked);
+                }
+            }
+            TextField { Layout.columnSpan: 4; Layout.fillWidth: true; enabled: !editor.value("autoColor", !editor.value("color", "")); placeholderText: "Ручний колір #rrggbb"; text: editor.value("color", ""); onTextEdited: editor.update("color", text) }
         }
         Item {
             visible: editor.separator
             Layout.fillWidth: true; Layout.preferredHeight: 24
-            SeparatorLine { entry: editor.entry || ({}); areaWidth: parent.width; pitch: 0; y: 12; themeColor: editor.foreground; revision: editor.revision }
+            SeparatorLine { entry: editor.entry || ({}); areaWidth: parent.width; pitch: 0; y: 12; themeColor: editor.separatorForeground; revision: editor.revision }
         }
     }
 }

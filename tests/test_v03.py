@@ -45,7 +45,7 @@ class V03Tests(unittest.TestCase):
         with patch.object(b, 'integrate') as integrate:
             reply = b.handle(dict(action='save', config=config))
             integrate.assert_not_called()
-        self.assertEqual(reply['config'], config)
+        self.assertEqual(reply['config'], b.migrate_separators(config))
         self.assertEqual(reply['config']['pages'][0]['items'][:2], self.old_config()['pages'][0]['items'])
         self.assertEqual(reply['iconRoot'], b.ROOT.as_uri()+'/')
         self.assertTrue(list(b.ROOT.glob('config.json.bak.*')))

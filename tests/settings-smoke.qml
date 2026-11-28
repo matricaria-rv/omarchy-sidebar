@@ -9,6 +9,7 @@ ShellRoot {
         property var config: ({version:1,appearance:{columns:3,rows:12,iconSize:48,spacing:12,opacity:0.95,radius:16,autoTheme:true,background:"#1a1b26",foreground:"#c0caf5",accent:"#7aa2f7"},behavior:{toggleKey:"SUPER + Z",settingsKey:"SUPER + SHIFT + Z",edgeWidth:2,edgeStart:0,edgeEnd:100,openDelay:150,hideDelay:300,animationDuration:180,autostart:true,blockFullscreen:true},pages:[{id:"main",items:[]}]})
         property color background: "#1a1b26"
         property color foreground: "#c0caf5"
+        property color themeForeground: "#aabbcc"
         property color accent: "#7aa2f7"
         property string error: ""
         property string saveStatus: ""
@@ -16,8 +17,8 @@ ShellRoot {
         function close() { closeCount++; }
         function save(value) {}
     }
-    Settings { id: settings; controller: fakeController }
-    SeparatorLine { id: line; entry: settings.separators[0] || ({}); areaWidth: 300; pitch: 60; gap: 12; themeColor: fakeController.foreground; revision: settings.revision }
+    Settings { id: settings; controller: fakeController; separatorForeground: fakeController.themeForeground }
+    SeparatorLine { id: line; entry: settings.separators[0] || ({}); areaWidth: 300; pitch: 60; gap: 12; themeColor: settings.separatorForeground; revision: settings.revision }
     AppIcon { id: pngPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_PNG")}); width: 48; height: 48 }
     AppIcon { id: jpgPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_JPG")}); width: 48; height: 48 }
     AppIcon { id: svgPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_SVG")}); width: 48; height: 48 }
@@ -62,15 +63,38 @@ ShellRoot {
             editor.resetIcon();
             if (settings.itemAt(5).customIcon !== undefined) throw new Error("icon reset failed");
             if (editor.folderFromUrl("file:///tmp/%D0%A2%D0%B5%D1%81%D1%82%20%23%3F%25") !== "/tmp/Тест #?%") throw new Error("dialog path decoding failed");
+            const beforePlacement = JSON.stringify(settings.draft);
             settings.addSeparator();
+            if (!settings.placing || settings.separators.length !== 0) throw new Error("separator created before confirmation");
+            settings.previewSeparator(2);
+            settings.cancelPlacement();
+            if (JSON.stringify(settings.draft) !== beforePlacement) throw new Error("cancel or preview mutated JSON");
+            settings.addSeparator(); settings.addSeparator();
+            if (settings.placing || settings.separators.length !== 0) throw new Error("repeat button did not cancel");
+            settings.addSeparator(); settings.confirmPlacement(1);
+            const firstId = settings.selectedSeparatorId;
+            if (!firstId) throw new Error("separator id missing");
             editor.update("length", 50);
             editor.update("position", 2.5);
             if (line.width !== 150 || line.y !== 143.5 || line.focus) throw new Error("separator geometry or focus failed");
             if (settings.itemAt(5).row !== 1 || settings.itemAt(5).column !== 2) throw new Error("separator moved icons");
-            settings.addSeparator();
+            settings.addSeparator(); settings.confirmPlacement(2);
             if (settings.separators.length !== 2) throw new Error("multiple separators failed");
             settings.removeSelected();
             if (settings.separators.length !== 1) throw new Error("separator removal failed");
+            settings.selectSeparator(firstId);
+            settings.beginMove(firstId); settings.cancelPlacement();
+            if (settings.separatorById(firstId).position !== 2.5) throw new Error("cancel move changed position");
+            settings.beginMove(firstId); settings.confirmPlacement(4);
+            if (settings.separatorById(firstId).position !== 4 || settings.separatorById(firstId).length !== 50) throw new Error("move changed identity or style");
+            editor.update("autoColor", false); editor.update("color", "#112233");
+            editor.update("opacity", 0.25);
+            if (line.color.toString() !== "#112233" || line.opacity !== 0.25) throw new Error("manual color/opacity failed");
+            editor.update("autoColor", true);
+            fakeController.themeForeground = "#abcdef";
+            if (line.color.toString() !== "#abcdef" || settings.separatorById(firstId).color !== "#112233") throw new Error("theme color did not update or manual color lost");
+            editor.update("autoColor", false);
+            if (line.color.toString() !== "#112233") throw new Error("manual color not restored");
             const saved = JSON.parse(JSON.stringify(settings.draft));
             saved.pages[0].items[0].customIcon = "icons/saved.png";
             settings.acceptSaved(saved);

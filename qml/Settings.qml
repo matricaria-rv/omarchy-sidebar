@@ -12,14 +12,19 @@ FloatingWindow {
     property var dragged: null
     property int draggedIndex: -1
     property int revision: 0
-    property int selectedSeparator: -1
+    property string selectedSeparatorId: ""
+    property bool placing: false
+    property string movingSeparatorId: ""
+    property color separatorForeground: controller.foreground
     property string iconRoot: ""
-    readonly property var separators: revision >= 0 && draft ? (draft.pages[0].separators || []) : []
-    readonly property var editingEntry: selectedSeparator >= 0 ? (separators[selectedSeparator] || null) : itemAt(cell, revision)
+    property var iconTarget: null
+    property alias iconPicker: picker
+    readonly property var separators: revision >= 0 && draft ? (draft.pages[0].separators || []).slice() : []
+    readonly property var editingEntry: selectedSeparatorId ? separatorById(selectedSeparatorId) : itemAt(cell, revision)
     readonly property bool saving: controller.saveStatus === "Збереження…"
     function acceptSaved(config) {
-        draft = JSON.parse(JSON.stringify(config));
-        selectedSeparator = Math.min(selectedSeparator, (draft.pages[0].separators || []).length - 1);
+        draft = normalizedDraft(config);
+        if (!separatorById(selectedSeparatorId)) selectedSeparatorId = "";
         revision++;
     }
     visible: false
@@ -34,21 +39,23 @@ FloatingWindow {
             return {visible: false, reason: "configuration not loaded"};
         }
         window.controller.close();
+        if (picker.visible) picker.visible = false;
         const reused = visible;
         if (!reused) {
             window.controller.saveStatus = "";
             cell = 0;
-            selectedSeparator = -1;
+            selectedSeparatorId = "";
             dragged = null;
             draggedIndex = -1;
-            draft = JSON.parse(JSON.stringify(window.controller.config));
+            draft = normalizedDraft(window.controller.config);
+            cancelPlacement(); leftTabs.currentIndex = 0;
         }
         minimized = false;
         visible = true;
         console.info("settings show result visible=" + visible + " reused=" + reused);
         return {visible: visible, reused: reused};
     }
-    onVisibleChanged: console.info("settings visibility=" + visible)
+    onVisibleChanged: { console.info("settings visibility=" + visible); if (!visible) { cancelPlacement(); propertyEditor.closeDialogs(); picker.visible = false; } }
     onBackingWindowVisibleChanged: console.info("settings mapped=" + backingWindowVisible)
     function itemAt(index, currentRevision) {
         if (!draft || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return null;
@@ -71,6 +78,7 @@ FloatingWindow {
             items.push(added);
         }
         revision++;
+        selectCell(index);
     }
     function remove(index) {
         var item = itemAt(index);
@@ -78,6 +86,8 @@ FloatingWindow {
         revision++;
     }
     function addFolder(openDialog) {
+        cancelPlacement();
+        if (cell < 0) cell = 0;
         if (itemAt(cell)) {
             let empty = -1;
             for (let i = 0; i < draft.appearance.columns * draft.appearance.rows; ++i) {
@@ -86,19 +96,71 @@ FloatingWindow {
             if (empty < 0) { controller.error = "Немає вільної клітинки для папки. Збільште сітку або звільніть клітинку."; return; }
             cell = empty;
         }
-        selectedSeparator = -1;
+        selectedSeparatorId = "";
         put(cell, {kind:"folder", name:"Папка", path:Quickshell.env("HOME"), icon:"folder"}, -1);
         if (openDialog !== false) propertyEditor.chooseFolder();
     }
+    function normalizedDraft(config) {
+        const copy = JSON.parse(JSON.stringify(config));
+        const seen = new Set();
+        for (const entry of (copy.pages[0].separators || [])) {
+            if (!entry.id || seen.has(entry.id)) entry.id = newSeparatorId();
+            seen.add(entry.id);
+            if (entry.autoColor === undefined) entry.autoColor = !entry.color;
+        }
+        return copy;
+    }
+    function newSeparatorId() { return "sep-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
+    function separatorById(id) { return revision >= 0 && draft ? (draft.pages[0].separators || []).find(entry => entry.id === id) || null : null; }
+    function selectCell(index) { cell = index; selectedSeparatorId = ""; leftTabs.currentIndex = 1; }
+    function selectSeparator(id) { if (separatorById(id)) { selectedSeparatorId = id; leftTabs.currentIndex = 1; } }
     function addSeparator() {
-        if (!draft.pages[0].separators) draft.pages[0].separators = [];
-        draft.pages[0].separators.push({kind:"separator", position:Math.floor(cell / draft.appearance.columns) + 1, length:70, thickness:1, opacity:0.4, color:"", offset:0});
-        selectedSeparator = draft.pages[0].separators.length - 1;
+        if (placing) { cancelPlacement(); return; }
+        if (!draft || draft.appearance.rows < 2) { controller.error = "Для розміщення перегородки потрібно щонайменше два ряди."; return; }
+        movingSeparatorId = ""; placing = true;
+    }
+    function beginMove(id) {
+        if (draft.appearance.rows < 2) { controller.error = "Для переміщення перегородки потрібно щонайменше два ряди."; return; }
+        if (separatorById(id)) { selectSeparator(id); movingSeparatorId = id; placing = true; }
+    }
+    function cancelPlacement() { placing = false; movingSeparatorId = ""; }
+    function previewSeparator(position) {
+        const existing = separatorById(movingSeparatorId);
+        const entry = existing ? JSON.parse(JSON.stringify(existing)) : {kind:"separator", length:70, thickness:1, opacity:0.4, autoColor:true, color:"", offset:0};
+        entry.position = position;
+        return entry;
+    }
+    function confirmPlacement(position) {
+        if (!placing || !draft || position < 1 || position >= draft.appearance.rows || Math.floor(position) !== position) return;
+        const existing = separatorById(movingSeparatorId);
+        let id;
+        if (existing) { existing.position = position; id = existing.id; }
+        else {
+            if (movingSeparatorId) { cancelPlacement(); return; }
+            if (separators.length >= 200) { controller.error = "Максимум 200 перегородок."; cancelPlacement(); return; }
+            const entry = previewSeparator(position);
+            entry.id = newSeparatorId(); id = entry.id;
+            draft.pages[0].separators = (draft.pages[0].separators || []).concat([entry]);
+        }
+        revision++;
+        cancelPlacement(); selectSeparator(id);
+    }
+    function removeSeparator(id) {
+        if (!separatorById(id)) return;
+        draft.pages[0].separators = draft.pages[0].separators.filter(entry => entry.id !== id);
+        if (movingSeparatorId === id) cancelPlacement();
+        if (selectedSeparatorId === id) { selectedSeparatorId = ""; cell = -1; }
         revision++;
     }
-    function removeSelected() {
-        if (selectedSeparator >= 0) { draft.pages[0].separators.splice(selectedSeparator, 1); selectedSeparator = -1; revision++; }
-        else remove(cell);
+    function removeSelected() { if (selectedSeparatorId) removeSeparator(selectedSeparatorId); else remove(cell); }
+    IconPicker {
+        id: picker
+        parentWindow: window
+        foreground: window.controller.foreground; background: window.controller.background; accent: window.controller.accent
+        onChosen: value => {
+            if (window.iconTarget) { if (value) window.iconTarget.customIcon = value; else delete window.iconTarget.customIcon; window.revision++; }
+        }
+        onVisibleChanged: { if (!visible) window.iconTarget = null; }
     }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 16
@@ -109,122 +171,90 @@ FloatingWindow {
             TabButton { text: "Поведінка" }
         }
         StackLayout {
-            enabled: !window.saving
+            enabled: !window.saving && !picker.visible
             currentIndex: tabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
-            RowLayout {
+            SplitView {
+                orientation: Qt.Horizontal
                 ColumnLayout {
-                    Layout.preferredWidth: 320; Layout.fillHeight: true
-                    TextField { id: search; Layout.fillWidth: true; placeholderText: "Пошук програм…" }
-                    ListView {
-                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                        model: DesktopEntries.applications.values.filter(e => !e.noDisplay && e.name.toLowerCase().includes(search.text.toLowerCase())).sort((a,b) => a.name.localeCompare(b.name))
-                        delegate: Rectangle {
-                            id: appRow
-                            required property var modelData
-                            width: ListView.view.width; height: 48
-                            color: rowMouse.containsMouse ? "#334455" : "transparent"
-                            property var payload: ({kind: "desktop", desktopId: modelData.id, name: modelData.name, icon: modelData.icon})
-                            Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
-                                Image { width: 32; height: 32; source: Quickshell.iconPath(appRow.modelData.icon, "application-x-executable") }
-                                Label { width: 260; text: appRow.modelData.name; elide: Text.ElideRight; color: window.controller.foreground }
-                            }
-                            MouseArea {
-                                id: rowMouse; anchors.fill: parent; hoverEnabled: true
-                                drag.target: ghost
-                                onPressed: { window.dragged = appRow.payload; window.draggedIndex = -1; }
-                                onReleased: { ghost.Drag.drop(); ghost.x = 0; ghost.y = 0; window.dragged = null; window.draggedIndex = -1; }
-                                onCanceled: { ghost.Drag.cancel(); ghost.x = 0; ghost.y = 0; window.dragged = null; }
-                                onDoubleClicked: window.put(window.cell, appRow.payload, -1)
-                            }
-                            Item { id: ghost; width: 32; height: 32; Drag.active: rowMouse.drag.active; Drag.hotSpot.x: 16; Drag.hotSpot.y: 16; Drag.keys: ["sidebar-item"] }
-                        }
+                    SplitView.preferredWidth: 360; SplitView.minimumWidth: 260
+                    TabBar {
+                        id: leftTabs; Layout.fillWidth: true
+                        TabButton { text: "Програми" }
+                        TabButton { text: "Властивості" }
                     }
-                    Label { text: "Власна команда / скрипт"; color: window.controller.foreground }
-                    TextField { id: customName; placeholderText: "Назва"; Layout.fillWidth: true }
-                    TextField { id: customCommand; placeholderText: "Команда sh або шлях до скрипту"; Layout.fillWidth: true }
-                    TextField { id: customIcon; placeholderText: "Назва системної іконки (необов’язково)"; Layout.fillWidth: true }
-                    Button {
-                        text: "Додати у вибрану клітинку"; enabled: customName.text.trim() !== "" && customCommand.text.trim() !== ""
-                        onClicked: window.put(window.cell, {kind: "command", name: customName.text, command: customCommand.text, icon: customIcon.text || "application-x-executable"}, -1)
+                    StackLayout {
+                        currentIndex: leftTabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            TextField { id: search; Layout.fillWidth: true; placeholderText: "Пошук програм…" }
+                            ListView {
+                                Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+                                model: DesktopEntries.applications.values.filter(e => !e.noDisplay && e.name.toLowerCase().includes(search.text.toLowerCase())).sort((a,b) => a.name.localeCompare(b.name))
+                                delegate: Rectangle {
+                                    id: appRow
+                                    required property var modelData
+                                    width: ListView.view.width; height: 48
+                                    color: rowMouse.containsMouse ? "#334455" : "transparent"
+                                    property var payload: ({kind: "desktop", desktopId: modelData.id, name: modelData.name, icon: modelData.icon})
+                                    Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
+                                        Image { width: 32; height: 32; source: Quickshell.iconPath(appRow.modelData.icon, "application-x-executable") }
+                                        Label { width: 260; text: appRow.modelData.name; elide: Text.ElideRight; color: window.controller.foreground }
+                                    }
+                                    MouseArea {
+                                        id: rowMouse; anchors.fill: parent; hoverEnabled: true
+                                        drag.target: ghost
+                                        onPressed: { window.dragged = appRow.payload; window.draggedIndex = -1; }
+                                        onReleased: { ghost.Drag.drop(); ghost.x = 0; ghost.y = 0; window.dragged = null; window.draggedIndex = -1; }
+                                        onCanceled: { ghost.Drag.cancel(); ghost.x = 0; ghost.y = 0; window.dragged = null; }
+                                        onDoubleClicked: window.put(window.cell, appRow.payload, -1)
+                                    }
+                                    Item { id: ghost; width: 32; height: 32; Drag.active: rowMouse.drag.active; Drag.hotSpot.x: 16; Drag.hotSpot.y: 16; Drag.keys: ["sidebar-item"] }
+                                }
+                            }
+                            Label { text: "Власна команда / скрипт"; color: window.controller.foreground }
+                            TextField { id: customName; placeholderText: "Назва"; Layout.fillWidth: true }
+                            TextField { id: customCommand; placeholderText: "Команда sh або шлях до скрипту"; Layout.fillWidth: true }
+                            TextField { id: customIcon; placeholderText: "Назва системної іконки (необов’язково)"; Layout.fillWidth: true }
+                            Button {
+                                text: "Додати у вибрану клітинку"; enabled: customName.text.trim() !== "" && customCommand.text.trim() !== ""
+                                onClicked: window.put(window.cell, {kind: "command", name: customName.text, command: customCommand.text, icon: customIcon.text || "application-x-executable"}, -1)
+                            }
+                        }
+                        ScrollView {
+                            id: propertiesScroll; clip: true
+                            ColumnLayout {
+                                width: propertiesScroll.availableWidth
+                                ComboBox {
+                                    Layout.fillWidth: true
+                                    textRole: "label"; valueRole: "id"
+                                    model: [{id:"", label:"Іконка у клітинці"}].concat(window.separators.map((entry,index) => ({id:entry.id,label:"Перегородка " + (index+1)})))
+                                    currentIndex: Math.max(0, window.separators.findIndex(entry => entry.id === window.selectedSeparatorId) + 1)
+                                    onActivated: { if (currentValue) window.selectSeparator(currentValue); else window.selectCell(window.cell); }
+                                }
+                                Label { visible: !window.editingEntry; text: "Виберіть ярлик або перегородку у сітці."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.controller.foreground }
+                                ItemEditor {
+                                    id: propertyEditor; objectName: "itemEditor"
+                                    visible: !!window.editingEntry; Layout.fillWidth: true
+                                    entry: window.editingEntry; foreground: window.controller.foreground; accent: window.controller.accent
+                                    separatorForeground: window.separatorForeground
+                                    iconRoot: window.iconRoot; revision: window.revision
+                                    onChanged: window.revision++
+                                    onPickIconRequested: { window.iconTarget = window.editingEntry; picker.openFor(window.iconTarget); }
+                                }
+                                Button { visible: !!window.selectedSeparatorId; text: "Перемістити між рядами"; onClicked: window.beginMove(window.selectedSeparatorId) }
+                                Button { text: "Видалити"; enabled: !!window.editingEntry; onClicked: window.removeSelected() }
+                            }
+                        }
                     }
                 }
                 ColumnLayout {
-                    Layout.fillWidth: true; Layout.fillHeight: true
+                    SplitView.fillWidth: true; SplitView.minimumWidth: 180
                     RowLayout {
                         Button { text: "+ Папка"; onClicked: window.addFolder() }
-                        Button { text: "+ Перегородка"; onClicked: window.addSeparator() }
+                        Button { objectName: "separatorPlacementButton"; text: window.placing ? "Скасувати (Esc)" : "+ Перегородка"; onClicked: window.addSeparator() }
                     }
-                    Label { text: "Перетягніть програму. Подвійний клік — додати. ПКМ — видалити."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.controller.foreground }
-                    ScrollView {
-                        Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                        Item {
-                            implicitWidth: editGrid.width
-                            implicitHeight: editGrid.height
-                            Grid {
-                            id: editGrid
-                            columns: window.revision >= 0 && window.draft ? window.draft.appearance.columns : 3; spacing: 8
-                            Repeater {
-                                model: window.revision >= 0 && window.draft ? window.draft.appearance.columns * window.draft.appearance.rows : 0
-                                delegate: Rectangle {
-                                    id: gridCell
-                                    required property int index
-                                    property var entry: { return window.itemAt(index, window.revision); }
-                                    width: 72; height: 72; radius: 8
-                                    color: "#223344"; border.color: window.cell === index ? window.controller.accent : "#556677"
-                                    AppIcon { anchors.centerIn: parent; width: 40; height: 40; visible: !!gridCell.entry; entry: gridCell.entry; iconRoot: window.iconRoot; revision: window.revision }
-                                    MouseArea {
-                                        id: cellMouse; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; hoverEnabled: true
-                                        drag.target: cellGhost
-                                        onPressed: mouse => {
-                                            window.cell = gridCell.index;
-                                            window.selectedSeparator = -1;
-                                            window.dragged = mouse.button === Qt.LeftButton ? gridCell.entry : null; window.draggedIndex = gridCell.index;
-                                            if (mouse.button === Qt.RightButton) window.remove(gridCell.index);
-                                        }
-                                        onReleased: { cellGhost.Drag.drop(); cellGhost.x = 0; cellGhost.y = 0; window.dragged = null; window.draggedIndex = -1; }
-                                        onCanceled: { cellGhost.Drag.cancel(); cellGhost.x = 0; cellGhost.y = 0; window.dragged = null; }
-                                    }
-                                    Item { id: cellGhost; width: 40; height: 40; Drag.active: cellMouse.drag.active && !!window.dragged; Drag.keys: ["sidebar-item"]; Drag.hotSpot.x: 20; Drag.hotSpot.y: 20 }
-                                    DropArea { anchors.fill: parent; keys: ["sidebar-item"]; onDropped: drop => { if (window.dragged) { window.put(gridCell.index, window.dragged, window.draggedIndex); drop.acceptProposedAction(); } } }
-                                    ToolTip.visible: cellMouse.containsMouse && !!entry
-                                    ToolTip.text: entry ? entry.name : ""
-                                }
-                            }
-                            }
-                            Repeater {
-                                model: window.separators
-                                delegate: SeparatorLine {
-                                    required property var modelData
-                                    entry: modelData; areaWidth: editGrid.width; pitch: 80; gap: 8
-                                    themeColor: window.controller.foreground; revision: window.revision
-                                }
-                            }
-                        }
-                    }
-                    RowLayout {
-                        ComboBox {
-                            Layout.fillWidth: true
-                            model: ["Іконка у клітинці"].concat(window.separators.map((entry, index) => "Перегородка " + (index + 1)))
-                            currentIndex: window.selectedSeparator + 1
-                            onActivated: window.selectedSeparator = currentIndex - 1
-                        }
-                        Button { text: "Видалити"; onClicked: window.removeSelected() }
-                    }
-                    ScrollView {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: window.editingEntry ? Math.min(300, propertyEditor.implicitHeight) : 0
-                        visible: !!window.editingEntry
-                        clip: true
-                        ItemEditor {
-                            id: propertyEditor
-                            objectName: "itemEditor"
-                            width: parent.width
-                            entry: window.editingEntry; foreground: window.controller.foreground; accent: window.controller.accent
-                            iconRoot: window.iconRoot; revision: window.revision
-                            onChanged: window.revision++
-                        }
-                    }
-                    Label { text: "Зменшення сітки зберігає іконки поза її межами."; color: window.controller.foreground }
+                    Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: window.controller.foreground; text: window.placing ? "Оберіть проміжок між рядами. ЛКМ — підтвердити; Esc — скасувати." : "Перетягніть програму. Перегородка: ЛКМ — властивості, ПКМ — меню." }
+                    GridEditor { id: gridCanvas; objectName: "gridEditor"; Layout.fillWidth: true; Layout.fillHeight: true; editor: window }
                 }
             }
             ScrollView {
@@ -299,7 +329,7 @@ FloatingWindow {
         RowLayout {
             Item { Layout.fillWidth: true }
             Button { text: "Закрити"; onClicked: window.visible = false }
-            Button { text: "Зберегти"; enabled: !!window.draft && !window.saving; onClicked: window.controller.save(window.draft) }
+            Button { text: "Зберегти"; enabled: !!window.draft && !window.saving && !window.placing && !picker.visible; onClicked: window.controller.save(window.draft) }
         }
     }
 }

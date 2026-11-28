@@ -25,6 +25,7 @@ ShellRoot {
     readonly property var separators: config ? (config.pages[0].separators || []) : []
     readonly property color background: appearance.autoTheme ? theme.background : (appearance.background || "#1a1b26")
     readonly property color foreground: appearance.autoTheme ? theme.foreground : (appearance.foreground || "#c0caf5")
+    readonly property color separatorForeground: theme.foreground || foreground
     readonly property real surfaceOpacity: appearance.followBarStyle ? (theme.opacity === undefined ? 1 : theme.opacity) : (appearance.opacity || 0.95)
     readonly property real surfaceRadius: appearance.followBarStyle ? (theme.radius || 0) : (appearance.radius || 0)
     readonly property int surfaceBorderWidth: appearance.followBarStyle ? (theme.borderWidth || 0) : 1
@@ -83,7 +84,7 @@ ShellRoot {
         function hide(): void { console.info("ipc received action=hide"); app.close(); }
         function status(): string {
             console.info("ipc received action=status");
-            return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.3.0"});
+            return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.3.1"});
         }
     }
     Connections {
@@ -96,5 +97,5 @@ ShellRoot {
         model: Quickshell.screens
         delegate: Sidebar { required property var modelData; screen: modelData; controller: app }
     }
-    Settings { id: settingsWindow; controller: app; iconRoot: app.iconRoot }
+    Settings { id: settingsWindow; controller: app; iconRoot: app.iconRoot; separatorForeground: app.separatorForeground }
 }

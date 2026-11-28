@@ -16,6 +16,7 @@ import tomllib
 import traceback
 import threading
 import hashlib
+import uuid
 import math
 from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
@@ -108,8 +109,33 @@ def validate(value):
         color = separator.get('color', '')
         if not isinstance(color, str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}', color)):
             raise ValueError('Invalid separator color')
+        if 'autoColor' in separator and not isinstance(separator['autoColor'], bool):
+            raise ValueError('Invalid separator autoColor')
+        if separator.get('autoColor') is False and not color:
+            raise ValueError('Для ручного кольору перегородки вкажіть #rrggbb.')
+        if 'id' in separator and (not isinstance(separator['id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', separator['id'])):
+            raise ValueError('Invalid separator id')
+    ids = [separator['id'] for separator in separators if 'id' in separator]
+    if len(ids) != len(set(ids)): raise ValueError('Duplicate separator id')
     result['pages'] = copy.deepcopy(pages)
     return result
+
+
+def migrate_separators(config):
+    """Add deterministic legacy IDs in memory; persist only on explicit save."""
+    config = copy.deepcopy(config)
+    existing = {s['id'] for s in config['pages'][0].get('separators', []) if s.get('id')}
+    for index, separator in enumerate(config['pages'][0].get('separators', [])):
+        if 'id' not in separator:
+            seed = str(index)+':'+json.dumps(separator, sort_keys=True, ensure_ascii=False)
+            identifier = 'sep-'+uuid.uuid5(uuid.NAMESPACE_URL, seed).hex
+            attempt = 0
+            while identifier in existing:
+                attempt += 1
+                identifier = 'sep-'+uuid.uuid5(uuid.NAMESPACE_URL, seed+':'+str(attempt)).hex
+            separator['id'] = identifier; existing.add(identifier)
+        separator.setdefault('autoColor', not bool(separator.get('color')))
+    return config
 
 
 def local_path(value):
@@ -130,7 +156,7 @@ def local_path(value):
 def import_icon(value):
     if not value: return ''
     if value.startswith('icons/'):
-        if not re.fullmatch(r'icons/[0-9a-f]{64}\.(png|svg|jpg)', value):
+        if not re.fullmatch(r'icons/[0-9a-f]{64}\.(png|svg|jpg|xpm)', value):
             raise ValueError('Некоректне посилання на збережену іконку.')
         if (ROOT/'icons').is_symlink(): raise ValueError('Каталог іконок не може бути symlink.')
         path = ROOT/value
@@ -144,8 +170,8 @@ def import_icon(value):
     path = local_path(value)
     extension = path.suffix.lower().removeprefix('.')
     if extension == 'jpeg': extension = 'jpg'
-    if extension not in ('png', 'svg', 'jpg'):
-        raise ValueError('Підтримуються лише PNG, SVG та JPG.')
+    if extension not in ('png', 'svg', 'jpg', 'xpm'):
+        raise ValueError('Підтримуються PNG, SVG, JPG та системний XPM.')
     try:
         with path.open('rb') as stream: data = stream.read(10*1024*1024+1)
     except OSError as error:
@@ -157,6 +183,8 @@ def import_icon(value):
             if b'<!DOCTYPE' in data.upper() or ET.fromstring(data).tag.rsplit('}', 1)[-1] != 'svg':
                 raise ValueError('Некоректний SVG.')
         except ET.ParseError as error: raise ValueError('Некоректний SVG.') from error
+    elif extension == 'xpm':
+        if not data.lstrip().startswith((b'/* XPM */', b'! XPM2')): raise ValueError('Некоректний XPM.')
     elif not data.startswith(b'\x89PNG\r\n\x1a\n' if extension == 'png' else b'\xff\xd8\xff'):
         raise ValueError('Формат іконки не відповідає розширенню.')
     directory = ROOT/'icons'
@@ -177,7 +205,7 @@ def import_icon(value):
 
 
 def prepare_icons(config):
-    config = copy.deepcopy(config)
+    config = migrate_separators(config)
     for item in config['pages'][0]['items']:
         if item.get('customIcon'): item['customIcon'] = import_icon(item['customIcon'])
         if item['kind'] == 'folder': item['path'] = str(local_path(item['path']))
@@ -223,7 +251,7 @@ def load():
     path = ROOT / 'config.json'
     if not path.exists():
         atomic(path, json.dumps(DEFAULT, indent=2) + '\n')
-    return validate(json.loads(path.read_text(encoding='utf-8')))
+    return migrate_separators(validate(json.loads(path.read_text(encoding='utf-8'))))
 
 
 def read_toml(path):

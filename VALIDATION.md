@@ -1,5 +1,70 @@
 # Перевірки Omarchy Sidebar
 
+## v0.3.1 — редактор, Icon Picker та кольори (2026-11-28)
+
+Користувач реально перевірив v0.3.0 та повідомив про недоліки. У цій сесії
+виконано автоматичні тести й Qt offscreen input тести; живий Hyprland, native
+діалоги, фізичні монітори та їх scale не тестувалися. Реальні конфігурації й
+активний Sidebar користувача не змінювалися.
+
+### Аналіз і зміни
+
+- Видалення v0.3.0 змінювало JS-масив через splice, залишаючи ту саму ідентичність
+  моделі; додатково вибір залежав від індексу. Тепер slice/filter повідомляють модель,
+  операції використовують ID, а після видалення не лишається неявно вибраний ярлик.
+- Новий GridEditor має окремі gap hit areas і ширші edit line hit areas. Placement
+  та move preview не входять до JSON. Runtime SeparatorLine лишився пасивним.
+- autoColor відокремлено від color, foreground теми — від manual foreground Sidebar.
+  Старі manual кольори не стираються. Старі IDs/autoColor додаються в пам’яті й при save.
+- Каталог звірено з Freedesktop Icon Theme spec, Qt SplitView/GridView docs та
+  локальними qmltypes. Python worker не декодує картинки, images async/virtualized.
+  Під час GUI-тесту виявлено копіювання var map у сигналі Picker; результат тепер
+  є рядком, а Settings змінює справжній iconTarget чернетки. Це перевіряється окремо.
+
+### Пройдено автоматично
+
+- **104 Python-тести**, **17 navigation assertions**, bash -n, py_compile, luac -p,
+  строгий qmllint (лише Info PanelWindow). git diff --check без помилок.
+- 9 нових Python-регресій: детерміновані/унікальні legacy IDs без перезапису при load;
+  save/reload/move/delete зі збереженням manual color, стилю, даних і клавіш; відмова
+  для invalid/duplicate IDs/autoColor; системний XPM; оновлення effective foreground
+  з theme file незалежно від manual Sidebar colors; XDG/legacy roots, inheritance
+  cycles/hicolor, категорії/інші теми, size dedup, malformed metadata, batches ≤256.
+- Окремо виконано справжній локальний worker: **10 027 унікальних назв, 41 JSON batch**,
+  близько **1,9 s** у цій машині/темах. Це вимір метаданих, не benchmark GPU й не
+  гарантія часу для довільного каталогу.
+- scripts/smoke-settings.sh: чинний редактор offscreen — sparse put/move/swap/remove,
+  folder/icon/reset, canonical refs, preview без JSON, cancel/repeat cancel,
+  IDs, move зі стилем, видалення, manual/auto/manual color та opacity. Зміна
+  foreground fake controller негайно змінює лінію, не змінюючи збережений manual color.
+- scripts/smoke-settings.sh editor-input-smoke: **події QtTest mouse/key**, а не лише
+  виклики методів. Натискання toolbar, hover gap/cell, підтвердження кліком, ПКМ-меню,
+  видалення MenuItem, Esc, move через меню, scroll + iconSize change та наступний
+  клік у gap. Перевірено незмінність координат іконок, стилю/ID і висоти сітки.
+- scripts/smoke-settings.sh icon-picker-smoke: **події QtTest mouse/key** з 1000
+  синтетичних streamed записів. Клавіатурний пошук, категорія Devices, double click,
+  Apply для folder/command/desktop; delegate count >0 і <100 замість усіх 1000.
+  Окремий реальний ItemEditor→Settings→Picker цикл підтверджує, що override потрапляє
+  в оригінальний draft item. Дані каталогу тестові, зображення PNG справді декодується.
+- scripts/smoke-backend.sh і scripts/smoke-session.sh: production save/load/asset import
+  у repo-with-spaces/installed layouts, recovery/circuit breaker/hidden lifetime.
+  Усі попередні F10/native Lua ownership/installer rollback/idempotence тести збережені.
+
+Offscreen logs містять відомі повідомлення про IPC socket, окремі відсутні системні
+іконки/window masks; session тест навмисно завершує backend. Нові input/picker probes
+не мають Binding loop/ReferenceError/TypeError/Unable to assign. Зображення в Picker
+завантажуються лише для створених delegates; повний native compositor IPC тут не перевірявся.
+
+### Ручне приймання та межі
+
+V0_3_1_TESTING.md описує native FileDialog/портали, SplitView resize, інші монітори/DPI,
+прокручування великих реальних каталогів, theme switch, runtime click-through ліній,
+Z/F10/systemd і повторний install. До цієї перевірки не заявляємо про графічне приймання
+в Hyprland. Active theme визначається з user Qt/GTK/KDE settings/gsettings; кінцевий
+preview/name lookup використовує фактичний Qt icon provider. Некоректні теми пропускаються;
+legacy дерева без index.theme не обходять symlink-директорії (depth limit 5).
+Схема лишається **version:1**, версія програми — **0.3.1**. Installer і Hyprland не змінені.
+
 ## v0.3.0 — папки, власні іконки, перегородки (2026-11-27)
 
 Користувач підтвердив, що попередня версія працює. Ця сесія не змінювала реальні
