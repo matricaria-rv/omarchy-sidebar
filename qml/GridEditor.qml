@@ -13,7 +13,9 @@ FocusScope {
     readonly property int columns: viewSize.columns
     readonly property int rows: viewSize.rows
     readonly property real cellSize: editor.revision >= 0 && editor.draft ? Math.max(56, editor.draft.appearance.iconSize + 24) : 72
-    readonly property real gapSize: 12
+    readonly property real gapSize: editor.revision>=0 && editor.draft ? editor.draft.appearance.spacing : 12
+    readonly property real blockSpacing: editor.revision>=0 && editor.draft && editor.draft.appearance.blockSpacing!==undefined ? editor.draft.appearance.blockSpacing : 48
+    readonly property var gridExtent: GridLayout.extent(canonicalColumns,canonicalRows,sideways,pitch,gapSize,blockSpacing)
     readonly property real pitch: cellSize + gapSize
     property int hoverGap: -1
     property var activeMenu: null
@@ -21,10 +23,11 @@ FocusScope {
     property alias scroll: scroll
     property alias contentSurface: content
     function gapAt(x, y) {
-        const gaps=GridLayout.gaps(canonicalColumns,canonicalRows,sideways,pitch,gapSize);
+        const gaps=GridLayout.gaps(canonicalColumns,canonicalRows,sideways,pitch,gapSize,blockSpacing);
         const hit=gaps.find(g=>x>=g.x && x<g.x+g.width && y>=g.y && y<g.y+g.height);
         return hit ? hit.position : -1;
     }
+    Keys.onPressed: event => {if(event.key===Qt.Key_PageUp) canvas.editor.nextDraftPage(-1);else if(event.key===Qt.Key_PageDown) canvas.editor.nextDraftPage(1);else event.accepted=false;}
     Keys.onEscapePressed: event => { if (canvas.editor.placing) canvas.editor.cancelPlacement(); else event.accepted = false; }
     Connections {
         target: canvas.editor
@@ -34,11 +37,11 @@ FocusScope {
         id: scroll
         anchors.fill: parent; clip: true
         contentWidth: content.implicitWidth; contentHeight: content.implicitHeight
-        GridWheelHandler { scrollView: scroll; sideways: canvas.sideways; step: canvas.pitch }
+        GridWheelHandler { scrollView: scroll; sideways: canvas.sideways; step: canvas.pitch; onPageStep: delta => canvas.editor.nextDraftPage(delta) }
         Item {
             id: content
-            implicitWidth: canvas.columns * canvas.pitch - canvas.gapSize
-            implicitHeight: canvas.rows * canvas.pitch - canvas.gapSize
+            implicitWidth: canvas.gridExtent.width
+            implicitHeight: canvas.gridExtent.height
             Repeater {
                 model: canvas.columns * canvas.rows
                 delegate: Rectangle {
@@ -48,7 +51,8 @@ FocusScope {
                     readonly property int canonicalIndex: canonical.row*canvas.canonicalColumns+canonical.column
                     property var entry: canvas.editor.itemAt(canonicalIndex, canvas.editor.revision)
                     visible: canonical.row<canvas.canonicalRows
-                    x: (index % canvas.columns) * canvas.pitch; y: Math.floor(index / canvas.columns) * canvas.pitch
+                    readonly property var pixel: GridLayout.pixel(canonical.row,canonical.column,canvas.canonicalColumns,canvas.sideways,canvas.pitch,canvas.gapSize,canvas.blockSpacing)
+                    x: pixel.x; y: pixel.y
                     width: canvas.cellSize; height: canvas.cellSize; radius: 8
                     color: canvas.editor.controller.background
                     border.color: canvas.editor.cell === canonicalIndex && !canvas.editor.selectedSeparatorId ? canvas.editor.controller.accent : Qt.rgba(canvas.editor.controller.foreground.r,canvas.editor.controller.foreground.g,canvas.editor.controller.foreground.b,0.35)
@@ -78,7 +82,7 @@ FocusScope {
                 delegate: Item {
                     id: decoration
                     required property var modelData
-                    readonly property var geometry: GridLayout.separator(modelData,canvas.canonicalColumns,canvas.canonicalRows,canvas.sideways,canvas.pitch,canvas.gapSize,content.width)
+                    readonly property var geometry: GridLayout.separatorFrame(modelData,canvas.canonicalColumns,canvas.canonicalRows,canvas.sideways,canvas.pitch,canvas.gapSize,content.width,canvas.blockSpacing)
                     x: geometry.x-6; y: geometry.y-6
                     width: geometry.width+12; height: geometry.height+12
                     opacity: canvas.editor.movingSeparatorId === modelData.id ? 0.25 : 1
@@ -87,8 +91,8 @@ FocusScope {
                         id: line
                         entry: decoration.modelData; areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize
                         x: 6; y: 6
-                        columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways
-                        themeColor: canvas.editor.separatorForeground; revision: canvas.editor.revision
+                        columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.editor.controller.foreground
+                        allowHover:!canvas.editor.placing;themeColor: canvas.editor.separatorForeground; revision: canvas.editor.revision
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -110,7 +114,7 @@ FocusScope {
                 }
             }
             Repeater {
-                model: GridLayout.gaps(canvas.canonicalColumns,canvas.canonicalRows,canvas.sideways,canvas.pitch,canvas.gapSize)
+                model: GridLayout.gaps(canvas.canonicalColumns,canvas.canonicalRows,canvas.sideways,canvas.pitch,canvas.gapSize,canvas.blockSpacing)
                 delegate: Rectangle {
                     id: gap
                     required property var modelData
@@ -128,11 +132,12 @@ FocusScope {
             }
             Repeater {
                 model: GridLayout.automatic(canvas.editor.separators,canvas.canonicalColumns,canvas.canonicalRows,canvas.sideways,canvas.editor.draft ? canvas.editor.draft.appearance : ({})).filter(e=>!canvas.previewVisible || e.position!==canvas.hoverGap)
-                delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize; columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; themeColor: canvas.editor.separatorForeground }
+                delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize; columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.editor.controller.foreground; themeColor: canvas.editor.separatorForeground }
             }
             SeparatorLine {
-                columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways
+                columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.editor.controller.foreground
                 objectName: "placementPreview"
+                allowHover:false
                 visible: canvas.previewVisible; z: 4
                 entry: canvas.editor.previewSeparator(canvas.hoverGap)
                 areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize

@@ -18,6 +18,11 @@ FloatingWindow {
     property string error: ""
     property string themeName: ""
     property bool busy: false
+    property bool catalogLoaded:false
+    property string cacheKey:""
+    property string scanKey:""
+    onCacheKeyChanged:{catalogLoaded=false;if(visible && !worker.running) reloadCatalog();}
+    function reloadCatalog(){if(worker.running)return;icons=[];filtered=[];error="";catalogLoaded=false;busy=true;scanKey=cacheKey;worker.running=true;}
     property var catalogCommand: ["python3", Quickshell.shellPath("../scripts/icon_catalog.py")]
     signal chosen(string value)
     title: "Omarchy Sidebar — Icon Picker"
@@ -28,7 +33,7 @@ FloatingWindow {
     function openFor(entry) {
         targetEntry = entry; selectedIcon = null; error = ""; minimized = false; visible = true;
         search.forceActiveFocus();
-        if (!worker.running) { icons = []; filtered = []; busy = true; worker.running = true; }
+        if (!catalogLoaded && !worker.running) reloadCatalog(); else filterIcons();
     }
     function applySelection() {
         if (!selectedIcon || !targetEntry) return;
@@ -56,7 +61,7 @@ FloatingWindow {
                 } catch (error) { picker.error = String(error); }
             }
         }
-        onExited: (code, status) => { picker.busy = false; if (code !== 0 && !picker.error) picker.error = "Не вдалося прочитати каталог іконок (" + code + ")."; }
+        onExited: (code, status) => { picker.busy = false;picker.catalogLoaded=code===0 && !picker.error && picker.scanKey===picker.cacheKey; if (code !== 0 && !picker.error) picker.error = "Не вдалося прочитати каталог іконок (" + code + ")."; }
         stderr: SplitParser { onRead: data => console.warn("icon catalog: " + data) }
     }
     onVisibleChanged: {
@@ -78,6 +83,7 @@ FloatingWindow {
         anchors.fill: parent; anchors.margins: 12
         Keys.onEscapePressed: picker.visible = false
         RowLayout {
+            Button {text:"↻";enabled:!picker.busy;onClicked:picker.reloadCatalog();ToolTip.visible:hovered;ToolTip.text:"Оновити каталог іконок"}
             TextField { id: search; objectName: "iconSearch"; Layout.fillWidth: true; placeholderText: "Пошук іконки за назвою…"; onTextChanged: filterTimer.restart() }
             ComboBox {
                 id: categories; objectName: "iconCategory"; textRole: "label"; valueRole: "key"

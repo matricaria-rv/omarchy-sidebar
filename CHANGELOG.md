@@ -1,5 +1,32 @@
 # Історія змін
 
+## 0.5.0 — 2026-11-29 (функціональний обсяг підготовлено; live приймання очікується)
+
+- Незалежний blockSpacing48px (0–128), спільна pixel geometry/extent/hit testing
+  для runtime/editor/preview, межові лінії посередині проміжку. Логічні координати збережені.
+- Native reactive window indicators: exact Desktop Entry ID/StartupWMClass/appId/
+  class/initialClass, conservative ambiguity policy й manual windowClass. Presence
+  не є process tracking. MRU/native/address вибір і підтвердження focus за address,
+  Lua/legacy dispatch, три режими запуску (типово focus, Shift повторний launch).
+- Розширено separator: line/lineText/text, шрифт/bold/alignment/gap, незалежні
+  text/line color/opacity, горизонтальний текст на вертикальній межі, clipping/elide/
+  tooltip без icon overlap. Preview пасивний, stable IDs/confirm/cancel збережені.
+- Optional1–24 pages: CRUD, duplicate/reorder, confirm delete, move/copy елементів,
+  initial/remember policy, canonical selection restore, PageUp/Down/Shift wheel/click.
+  Для single page немає додаткового резерву, неактивні grids не створюються.
+- Portable ZIP export/import із metadata/icons, preview/fingerprint/commands consent,
+  limits/path/hash/type/SVG validation, stage/backup/rollback. Конфліктні imported
+  keys/autostart не застосовуються; відсутні ярлики збережені й позначаються.
+- Четверта вкладка Diagnostics: versions/state/theme/keys/uptime/restarts/errors,
+  bounded очищений журнал/filter/copy/save, safe short/long test errors і clear.
+  Confirmed restart використовує existing runtime та helper поза service cgroup.
+- Icon catalog cache, identity index, folder availability TTL; active/in-bounds QML
+  delegates, без frequent external hyprctl polling. Нових runtime dependencies немає.
+- Збережено schema1/data/assets/Z/F10/Hyprland integration/installer/systemd/async launch.
+  Виправлено hover conflict у placement preview та обмежено Settings error footer.
+- Додано Python/Node/Qt offscreen регресії, V0_5_TESTING.md і документацію міграції.
+  Користувач підтвердив основні краї/блоки v0.4.0; v0.5 live Hyprland не тестувався агентом.
+
 ## 0.4.0 — 2026-11-29 (підготовлено, очікує реального приймання Hyprland)
 
 - Асинхронний запуск Desktop Entry/GIO, папок і команд: негайний launchId,

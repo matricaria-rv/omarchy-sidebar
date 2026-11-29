@@ -2,7 +2,7 @@
 
 ## Контекст
 
-Це Omarchy Sidebar v0.4.0: незалежний Quickshell/QML launcher для Hyprland.
+Це Omarchy Sidebar v0.5.0: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
 VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST описують історію v0.1. Основна документація українською, код та файли англійською.
 Нові сценарії папок/іконок/перегородок — V0_3_TESTING.md.
@@ -26,7 +26,7 @@ VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST опи�
 - Не додавати секрети, конфіг користувача, персональні desktop entries чи логи у Git.
 - Не припускати, що статичний qmllint підтвердив Layer Shell runtime.
 - Separator зберігати в page.separators, ніколи в items/клітинках. Не додавати
-  input handlers на runtime-лінії; нові види не мають змінювати індекси запуску.
+  click/keyboard handlers на runtime-лінії; нові види не мають змінювати індекси запуску.
 - Folder відкривати як локальний URI через GIO/application scope, без shell.
   Не percent-decode сирі шляхи: %/#/? можуть бути буквальними частинами назви.
 - Іконки імпортувати при save до ROOT/icons; install/uninstall не видаляють копії.
@@ -103,3 +103,34 @@ IPC settings має підтверджувати показ і фокус точ
   не видаляють журнал. ErrorIndicator не займає клітинок і не перекриває їх.
 - Після змін запуску перевіряти test_v04; після QML — також errors-smoke.
   V0_4_TESTING.md відрізняє offscreen від живого Layer Shell приймання.
+
+## Інваріанти v0.5.0
+
+- Перед змінами прочитати також V0_5_TESTING.md. Користувач підтвердив основні
+  чотири краї/блоки v0.4, але error UI та весь v0.5 ще потребують live приймання.
+- blockSpacing — pixel-only gap між блоками, default48/0–128, не spacing і не
+  зміна project/unproject. GridLayout.pixel/extent/separator/gaps спільні для views.
+- Active windows лише з native model, exact conservative identity ownership,
+  manual windowClass override, без title matching чи frequent external hyprctl.
+  MRU sort тільки для activation; indicators не залежать від focus history.
+- Не replay focus як запуск програми. Перевіряти activeToplevel, Lua/legacy dialect,
+  race закритого вікна та Shift policy. Тестова manager injectable, production native.
+- Pages мають independent items/separators; обійти всі pages при validate/import/export/
+  prepare_icons. Ніколи не обрізати pins через shrink. Runtime delegates тільки active
+  page/in-bounds; selection пам’ятати за cell. Single page reserve=0.
+- PageSwitcher не бере keyboard focus. Page change скидає viewport/reveals selection.
+  Session ID — окремий session.json, не часті записи всього config.
+- Separator text/line opacity незалежні, текст не повертається й не накриває icons.
+  Лише пасивний hover для tooltip дозволений у runtime. Preview allowHover=false:
+  інакше hover витісняє gap MouseArea й може зламати placement/move.
+- Archive validation перед будь-яким записом: bounds/paths/types/hash/schema/fingerprint.
+  Ніколи extractall чи execute archive commands. Нові hash assets immutable, rollback
+  видаляє тільки створені ним файли, старі assets/backups не чистити автоматично.
+- Не додавати raw logs/env/commands у diagnostics. GUI log — bounded allowlist.
+  Export custom commands вимагає окремого consent/includeCommands=true: у них
+  можуть бути literal user secrets, не обіцяти автоматичного їх виявлення/видалення.
+- Restart helper має пережити stop основного service cgroup й використовувати
+  existing runtime/flock. Немає нескінченних restart чи нового supervisor.
+- Додатково до check.sh запускати v05-smoke, усі попередні input/picker/errors/backend/
+  session probes. tests/v05.cjs містить незалежні geometry/matching/pages тести.
+  ZIP тестувати в temporary HOME, включно з corrupt/traversal/symlink/FIFO/rollback.

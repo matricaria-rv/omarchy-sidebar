@@ -17,9 +17,14 @@ PanelWindow {
     readonly property var viewSize: GridLayout.dimensions(a.columns||3,a.rows||12,sideways)
     readonly property real pitch: (a.iconSize||48)+(a.spacing||0)
     readonly property real pad: (a.spacing||0)+controller.surfaceBorderWidth
-    readonly property real footer: sideways ? 100 : 24
-    readonly property real gridWidth: viewSize.columns*pitch-(a.spacing||0)
-    readonly property real gridHeight: viewSize.rows*pitch-(a.spacing||0)
+    readonly property bool multiplePages: !!controller.config && controller.config.pages.length>1
+    readonly property real pageReserve: multiplePages ? (sideways ? 160 : 28) : 0
+    readonly property real footer: (sideways ? 100 : 24)+pageReserve
+    readonly property real blockSpacing: a.blockSpacing===undefined ? 48 : a.blockSpacing
+    readonly property var gridExtent: GridLayout.extent(a.columns||3,a.rows||12,sideways,pitch,a.spacing||0,blockSpacing)
+    readonly property real gridWidth: gridExtent.width
+    readonly property real runningTail: (a.spacing||0)>=(a.runningThickness||3)+1 ? (a.runningThickness||3)+1 : 0
+    readonly property real gridHeight: gridExtent.height+runningTail
     readonly property real crossSize: (sideways ? gridHeight : gridWidth)+2*pad
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property bool blocked: !controller.ready || !!(b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
@@ -62,8 +67,8 @@ PanelWindow {
         const item=panel.controller.items[panel.controller.selected];
         const view=gridScroll.contentItem as Flickable;
         if(!item || !view) return;
-        const pos=GridLayout.project(item.row,item.column,panel.a.columns||3,panel.sideways);
-        const x=pos.column*panel.pitch, y=pos.row*panel.pitch;
+        const pos=GridLayout.pixel(item.row,item.column,panel.a.columns||3,panel.sideways,panel.pitch,panel.a.spacing||0,panel.blockSpacing);
+        const x=pos.x, y=pos.y;
         if(x<view.contentX) view.contentX=x;
         else if(x+(panel.a.iconSize||48)>view.contentX+gridScroll.availableWidth) view.contentX=Math.max(0,x+(panel.a.iconSize||48)-gridScroll.availableWidth);
         if(y<view.contentY) view.contentY=y;
@@ -73,7 +78,11 @@ PanelWindow {
     onSideChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
     onWidthChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
     onHeightChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
-    Connections { target: panel.controller; function onSelectedChanged() { panel.scrollSelected(); } }
+    Connections {
+        target:panel.controller
+        function onSelectedChanged(){panel.scrollSelected();}
+        function onActivePageIdChanged(){const view=gridScroll.contentItem as Flickable;if(view){view.contentX=0;view.contentY=0;}Qt.callLater(panel.scrollSelected);}
+    }
     Rectangle {
         id: surface
         width: panel.sideways ? panel.surfaceLength : panel.width
@@ -91,7 +100,9 @@ PanelWindow {
                 const dx=event.key===Qt.Key_Left?-1:event.key===Qt.Key_Right?1:0;
                 const dy=event.key===Qt.Key_Up?-1:event.key===Qt.Key_Down?1:0;
                 if(dx||dy) panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows);
-                else if(event.key===Qt.Key_Return || event.key===Qt.Key_Enter) panel.controller.launch(panel.controller.selected);
+                else if(event.key===Qt.Key_Return || event.key===Qt.Key_Enter) panel.controller.launch(panel.controller.selected,!!(event.modifiers & Qt.ShiftModifier));
+                else if(event.key===Qt.Key_PageUp) panel.controller.nextPage(-1);
+                else if(event.key===Qt.Key_PageDown) panel.controller.nextPage(1);
                 else if(event.key===Qt.Key_Escape) panel.controller.close();
                 else return;
                 event.accepted=true;
@@ -104,39 +115,51 @@ PanelWindow {
                 clip: true; activeFocusOnTab: false; focusPolicy: Qt.NoFocus
                 contentWidth: Math.max(availableWidth,panel.gridWidth)
                 contentHeight: panel.gridHeight
-                GridWheelHandler { scrollView: gridScroll; sideways: panel.sideways; step: panel.pitch }
+                GridWheelHandler { scrollView: gridScroll; sideways: panel.sideways; step: panel.pitch; onPageStep: delta => panel.controller.nextPage(delta) }
                 Item {
                     implicitWidth: gridScroll.contentWidth; implicitHeight: panel.gridHeight
                     Repeater {
-                        model: panel.controller.items
+                        model: panel.controller.visibleEntries
                         delegate: Item {
                             id: cell
                             required property var modelData
-                            required property int index
-                            readonly property var pos: GridLayout.project(modelData.row,modelData.column,panel.a.columns||3,panel.sideways)
-                            readonly property bool highlighted: hit.containsMouse || (panel.controller.mode==="keyboard" && panel.controller.selected===index)
-                            visible: modelData.row<panel.a.rows && modelData.column<panel.a.columns
-                            x: pos.column*panel.pitch; y: pos.row*panel.pitch
+                            readonly property int sourceIndex: modelData.sourceIndex
+                            readonly property var entry: modelData.entry
+                            readonly property var pos: GridLayout.pixel(entry.row,entry.column,panel.a.columns||3,panel.sideways,panel.pitch,panel.a.spacing||0,panel.blockSpacing)
+                            readonly property bool highlighted: hit.containsMouse || (panel.controller.mode==="keyboard" && panel.controller.selected===sourceIndex)
+                            x: pos.x; y: pos.y
                             width: panel.a.iconSize||48; height: width
                             Rectangle { anchors.fill: parent; radius: 8; color: panel.controller.accent; opacity: cell.highlighted?0.35:0; Behavior on opacity { NumberAnimation { duration: 120 } } }
-                            AppIcon { anchors.fill: parent; anchors.margins: 2; entry: cell.modelData; iconRoot: panel.controller.iconRoot }
-                            MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; onClicked: panel.controller.launch(cell.index) }
-                            ToolTip.visible: hit.containsMouse; ToolTip.text: modelData.name
+                            AppIcon { anchors.fill: parent; anchors.margins: 2; entry: cell.entry; iconRoot: panel.controller.iconRoot }
+                            RunningIndicator {
+                                iconSize: cell.width; appearance: panel.a; themeAccent: panel.controller.separatorForeground
+                                visible: panel.a.showRunning!==false && panel.controller.isRunning(cell.entry)
+                                x: (cell.width-width)/2; y: panel.a.spacing>=height+1 ? cell.height+1 : cell.height-height
+                            }
+                            Text { anchors.right: parent.right; anchors.top: parent.top; text: "!"; color: "#bd7777"; visible: panel.controller.isUnavailable(cell.entry) }
+                            MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; onClicked: mouse => panel.controller.launch(cell.sourceIndex,!!(mouse.modifiers & Qt.ShiftModifier)) }
+                            ToolTip.visible: hit.containsMouse; ToolTip.text: entry.name+(panel.controller.isUnavailable(cell.entry) ? " — недоступно" : "")
                         }
                     }
                     Repeater {
                         model: panel.controller.separators.concat(GridLayout.automatic(panel.controller.separators,panel.a.columns||3,panel.a.rows||12,panel.sideways,panel.a))
-                        delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: gridScroll.contentWidth; pitch: panel.pitch; gap: panel.a.spacing||0; columns: panel.a.columns||3; rows: panel.a.rows||12; sideways: panel.sideways; themeColor: panel.controller.separatorForeground }
+                        delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: gridScroll.contentWidth; pitch: panel.pitch; gap: panel.a.spacing||0; columns: panel.a.columns||3; rows: panel.a.rows||12; sideways: panel.sideways; blockSpacing: panel.blockSpacing; foregroundColor: panel.controller.foreground; themeColor: panel.controller.separatorForeground }
                     }
                 }
             }
         }
+        PageSwitcher {
+            controller: panel.controller
+            x: panel.sideways ? parent.width-panel.footer : panel.pad
+            y: panel.sideways ? (parent.height-24)/2 : parent.height-panel.footer
+            width: panel.sideways ? 150 : parent.width-2*panel.pad; height: panel.multiplePages ? 24 : 0
+        }
         ErrorIndicator {
             id: badge
             controller: panel.controller; side: panel.side; active: panel.opened
-            x: panel.sideways ? parent.width-panel.footer : panel.pad
-            y: panel.sideways ? (parent.height-height)/2 : parent.height-panel.footer
-            width: panel.sideways ? panel.footer-panel.pad : parent.width-2*panel.pad
+            x: panel.sideways ? parent.width-100 : panel.pad
+            y: panel.sideways ? (parent.height-height)/2 : parent.height-24
+            width: panel.sideways ? 100-panel.pad : parent.width-2*panel.pad
             height: panel.sideways ? Math.min(20,parent.height-2*panel.pad) : 20
         }
     }

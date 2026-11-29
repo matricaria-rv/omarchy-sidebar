@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 
-VERSION = '0.4.0'
+VERSION = '0.5.0'
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state'))) / 'omarchy-sidebar'
 RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR', str(STATE))) / 'omarchy-sidebar'
@@ -140,6 +140,24 @@ def systemd_available():
         return False
     result = subprocess.run(['systemctl', '--user', 'show-environment'], capture_output=True, timeout=5)
     return result.returncode == 0
+
+
+def schedule_restart():
+    """Escape the active service before stopping it; use its existing restart lock."""
+    if systemd_available():
+        command=['systemd-run','--user','--quiet','--collect','--on-active=1s',
+                 '--timer-property=AccuracySec=100ms','--unit=omarchy-sidebar-restart-'+str(os.getpid())+'-'+str(time.time_ns())]
+        for key in SESSION_ENV:
+            if key in os.environ: command.append('--setenv='+key+'='+os.environ[key])
+        command+=['--',sys.executable,str(ROOT/'scripts/runtime.py'),'restart']
+        result=subprocess.run(command,capture_output=True,text=True,timeout=5)
+        if result.returncode: raise RuntimeError('Cannot schedule restart using user service')
+    else:
+        if os.environ.get('OMARCHY_SIDEBAR_SERVICE')=='1': raise RuntimeError('User bus unavailable; restart from terminal')
+        import launching
+        source='import runpy,sys,time; time.sleep(1); sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0],run_name="__main__")'
+        launching.spawn([sys.executable,'-c',source,str(ROOT/'scripts/runtime.py'),'restart'],'Restart',str(ROOT))
+    logger().info('restart scheduled by explicit settings confirmation')
 
 
 def start(detached=False):

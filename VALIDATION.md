@@ -1,5 +1,166 @@
 # Перевірки Omarchy Sidebar
 
+## v0.5.0 — 2026-11-29
+
+### Статус і межі
+
+Користувач повідомив про успішне основне ручне приймання v0.4.0: панель, сторони
+та блоки працюють. Окреме приймання нового error UI ще потрібне. Це свідчення
+користувача про v0.4, а не результат графічного тестування v0.5 агентом.
+
+Агент виконав локальні автоматичні та **Qt offscreen** перевірки нижче. Живий
+Hyprland недоступний: read-only `hyprctl -j version` повернув “Couldn't set socket
+ timeout (2)”. System configuration/service/pins справжнього HOME не змінювалися.
+Native theme colors/shell source прочитані без запису; palette повертає поточні
+background/foreground/accent із theme files, не вшиті значення. API WindowTracker/
+DesktopEntry/focus перевірені за official docs і встановленими qmltypes.
+
+Окремо виконано read-only міграцію фактичного користувацького JSON у пам’яті:
+1 сторінка,17 ярликів,5 перегородок; усі наявні поля, pins, координати, стилі й
+keys збережені, оригінальні bytes файла не змінилися. Жодні команди/іконки з цього
+JSON не запускалися й не копіювалися під час перевірки.
+
+### Фінальні автоматичні результати
+
+- `scripts/check.sh`: **128 Python tests**, із них17 нових v0.5 test methods;
+  **17 navigation assertions**, **63 960** reversible canonical block cells,
+  **12 870** pixel geometry cases з gap0/12/48 та blockSpacing0/48/128. Node також
+  перевіряє text frames, class ambiguity/manual matching/MRU/focus policy/dialects,
+  page CRUD/transfer та pixel-aware navigation зі зміною міжблокового gap.
+- bash syntax, Python compile та строгий `qmllint -W 0` пройшли. Лише дозволений
+  Info про динамічний PanelWindow backend, без нових warnings.
+- Python v0.5: defaults/migration/backup/spacing preservation; multi-page/text/style/
+  coords round trip, session policy; invalid fields/pages/classes; ZIP metadata/icons
+  round trip після видалення оригіналу, consent для custom commands, no env/log export;
+  missing resources/current keys при конфлікті; traversal/absolute/duplicate/symlink/
+  special/FIFO/size/compression/corruption/hash/missing assets/unsafe SVG (також UTF16)
+  rejection; fingerprint change; симульований interrupted save з JSON/assets rollback.
+- Додаткові v0.5 Python-регресії: bounded privacy-safe logs/report/export; diagnostic
+  при corrupt session/config без їх перезапису; missing live binds не видаються за
+  working integration; restart helper command у незалежному user timer/unit (mock);
+  **два справжні install.sh у temporary HOME з fake hyprctl** зберігають кілька
+  pages, координати, text separators, assets, geometry й keys без overrides.
+- Production Python backend обробив **150 JSON Lines requests** (12 async true
+  launches +138 load) без помилок/блокування; `/proc/.../children` після завершення
+  дочірніх порожній, backend нормально завершується після stdin EOF. Це короткий
+  protocol/resource test, не багатоденний soak.
+- Попередні async long10.3s/no-timeout, child survives backend, real spawn/exit7/127,
+  installer transaction/rollback/idempotence, Lua ownership зі змінними callback IDs,
+  F10, folder/asset/catalog/theme regressions лишилися й пройшли.
+
+### Qt offscreen сценарії
+
+Усі команди виконані до завершення з маркерами успіху:
+
+- `scripts/smoke-settings.sh` → SETTINGS_SMOKE_OK.
+- `scripts/smoke-settings.sh editor-input-smoke` → EDITOR_INPUT_SMOKE_OK:
+  справжні mouse/key/wheel події, gap preview/cancel/confirm/context move/delete,
+  resize+scroll, horizontal canonical mapping з blockSpacing і pin preservation.
+- `scripts/smoke-settings.sh icon-picker-smoke` → ICON_PICKER_SMOKE_OK:
+  1000 streamed records, async virtualized delegates, пошук/category/double-click/apply,
+  original draft ref і cache reuse при повторному відкритті без rescan.
+- `scripts/smoke-settings.sh errors-smoke` → ERRORS_SMOKE_OK:
+  dedup/cap/poll persistence/hover popup/screen-size caps/clear/modes, попередня регресія.
+- `scripts/smoke-settings.sh v05-smoke` → V05_SMOKE_OK:
+  production Settings/PageState/WindowTracker з **підставним manager**, pages/transfer,
+  canonical selection restore навіть після reorder масиву; actual PageDown/Shift-wheel,
+  text/line opacity й vertical nonrotated text bounds, reactive close/matching/accent,
+  MRU Lua request/active confirmation та непідтверджений focus error; actual clicks
+  на short/long/clear diagnostic test error buttons без config mutation.
+- `scripts/smoke-backend.sh` → чотири BACKEND_SMOKE_OK для repository-with-spaces
+  та installed paths/save/load/assets із production backend dependencies.
+- `scripts/smoke-session.sh` → SESSION_RECOVERY_OK, SESSION_CIRCUIT_OK (двічі),
+  SESSION_HIDDEN_ALIVE_OK; finite recovery/watchdog/hidden lifetime незмінні.
+
+У фінальних Settings/input/picker/errors/v05 logs немає Binding loop/ReferenceError/
+TypeError/Unable to assign. Очікувані offscreen diagnostics: IPC socket unavailable,
+unsupported masks і відсутні host icons; session probes навмисно вбивають/вішають
+backend. Це не підтвердження справжніх Wayland sockets, masks чи native focus.
+
+### Знайдені й виправлені під час аудиту регресії
+
+- Passive tooltip handler нового SeparatorLine міг витісняти gap MouseArea, коли
+  з’являвся preview. Hover вимкнений у placement/move preview й line-only режимі;
+  реальний input smoke після цього знову проходить.
+- Синхронний configChanged у PageState читав попередню derived page model і міг
+  залишити старий array index після reorder. Reconcile відкладений до стабілізації
+  bindings, selection відновлюється за canonical cell; додано сильний QML regression.
+- Hidden export consent Dialog міг мати width 0 і binding loop wrap/implicitHeight.
+  Додано мінімальну ширину; фінальний offscreen log чистий від цих loops.
+- Довга error string у Settings footer могла витіснити вкладку; footer тепер два
+  рядки, повний текст — у штатному ErrorStore/popup. Last-row running bar має
+  trailing clearance, незалежний від кількості відкритих вікон.
+- Відсутність конфліктів не доводить наявність active binds. Diagnostics окремо
+  перевіряє точну керовану live-пару через вже наявні ownership функції.
+
+### Відомі обмеження / ручне приймання
+
+- Усі чотири краї/Layer Shell/physical keys, native Wayland/XWayland matching,
+  activation across workspaces/outputs, PageSwitcher keyboard focus, scaling,
+  dialogs/clipboard та GUI restart unit потребують V0_5_TESTING.md у живій сесії.
+- Модель неоднозначних класів консервативна; exact manual class може відповідати
+  кільком профілям однієї програми. Це свідомий override, title/process fallback немає.
+- Focus verification1500ms не є launch timeout; UWSM має власну діагностику, а
+  single-instance програма може ігнорувати повторний запуск. Async v0.4 limits чинні.
+- Текст обмежений gap, за gap0/fractional position усередині ряду може бути
+  прихований до збільшення відступів; full tooltip/properties зберігають назву.
+- До24 pages; ZIP limits/Store-Deflate/самодостатні SVG. Архів не шифрується;
+  literal secrets у command можна експортувати тільки після окремого consent.
+- GUI logs очищені за allowlist: для повних stderr використовуйте локальний CLI logs,
+  не публікуйте їх без перевірки. UI error list/session history не входять до ZIP.
+- Import rollback покриває exceptions; power loss/SIGKILL може лишити unused stage/
+  hash files. Config atomic, старі assets не видаляються; durable crash recovery і
+  external-editor lock лишаються в roadmap. Backups/assets не чистяться автоматично.
+- Folder availability TTL 30 s, launch перевіряє заново. Theme/config poll 2 s збережено,
+  зовнішнього frequent hyprctl poll немає. CPU/RAM benchmark і hidden30–60min /
+  багатоденний soak у справжньому desktop не проводились.
+
+
+### Файли релізу v0.5.0
+
+- `AGENTS.md`
+- `ARCHITECTURE.md`
+- `AUDIT.md`
+- `CHANGELOG.md`
+- `PROJECT_SPEC.md`
+- `README.md`
+- `ROADMAP.md`
+- `V0_5_TESTING.md`
+- `VALIDATION.md`
+- `VERSION`
+- `qml/Diagnostics.qml`
+- `qml/GridEditor.qml`
+- `qml/GridLayout.js`
+- `qml/GridWheelHandler.qml`
+- `qml/IconPicker.qml`
+- `qml/ItemEditor.qml`
+- `qml/MiniGridPreview.qml`
+- `qml/Navigation.js`
+- `qml/PageManager.qml`
+- `qml/PageState.qml`
+- `qml/PageSwitcher.qml`
+- `qml/Pages.js`
+- `qml/RunningIndicator.qml`
+- `qml/RunningSettings.qml`
+- `qml/SeparatorLine.qml`
+- `qml/Settings.qml`
+- `qml/Sidebar.qml`
+- `qml/WindowMatch.js`
+- `qml/WindowTracker.qml`
+- `qml/shell.qml`
+- `scripts/backend.py`
+- `scripts/backup_archive.py`
+- `scripts/check.sh`
+- `scripts/diagnostics.py`
+- `scripts/runtime.py`
+- `scripts/smoke-backend.sh`
+- `scripts/smoke-settings.sh`
+- `tests/editor-input-smoke.qml`
+- `tests/icon-picker-smoke.qml`
+- `tests/test_v05.py`
+- `tests/v05-smoke.qml`
+- `tests/v05.cjs`
+
 ## v0.4.0 — 2026-11-29
 
 ### Межі перевірки

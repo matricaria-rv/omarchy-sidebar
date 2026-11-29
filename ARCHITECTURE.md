@@ -1,4 +1,4 @@
-# Архітектура v0.4.0
+# Архітектура v0.5.0
 
 ## Процеси та життєвий цикл
 
@@ -96,7 +96,7 @@ appearance.followBarStyle (новий bool, true за замовчуванням
 
 ## Дані та встановлення
 
-Версія 0.4.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
+Версія 0.5.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
 координати row/column не залежать від індексу, зменшення меж не видаляє записи.
 Валідація, mkstemp+fsync+replace і backup залишаються; кількох зовнішніх редакторів
 не серіалізуємо (last writer wins).
@@ -331,3 +331,124 @@ Native shell configuration виключає застарілий Waybar CSS fall
 [systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html).
 Міграція лише додає optional defaults у validate/load; write_changed створює backup
 перед першим записом. Schema лишається1. Інтеграція Hyprland і service lifecycle збережені.
+
+## v0.5.0: незалежні блоки, вікна, сторінки та безпечні копії
+
+### Геометрія й декоративний текст
+
+GridLayout.project/unproject лишаються логічними. Нові pixel/extent приймають
+blockSpacing, а block origin дорівнює `blockIndex*(N*pitch-spacing+blockSpacing)`.
+Міжблоковий gap замінює звичайний spacing, не додається до нього. Separator/gaps
+рахують центр цього простору; той самий модуль використовують Sidebar, GridEditor
+і MiniGridPreview. scrollSelected оперує pixel coordinates, Navigation — projected directions із pixel distances. Зміна орієнтації/відступів не переписує canonical JSON.
+
+SeparatorLine тепер Item із незалежними line segments і Text. Color/lineOpacity
+зберігають стару семантику; textOpacity окрема. separatorFrame обмежує текст реально
+вільним gap (у тому числі після offset); label elide й passive tooltip показують
+довгі назви без повороту на межі блоків. Legacy line-only geometry не змінена.
+Preview вимикає hover: активний HoverHandler над gap MouseArea інакше спричиняє
+onExited/втрату preview. Цю регресію знайшов справжній Qt offscreen input тест.
+
+### Reactive windows
+
+WindowTracker — один QtObject з Hyprland.toplevels/activeToplevel. Приватні поля
+clients беруться з lastIpcObject, Wayland appId — з dedicated property. Native events
+hydrate class після open/close; невідомі початкові class можуть уточнюватися після
+windowtitle events. Title не використовується як matching token. Немає зовнішнього
+hyprctl poll. manager/desktopEntries injectable для offscreen тесту, production
+значення — native singletons.
+
+WindowMatch.js — чистий модуль нормалізації exact tokens, ownership index,
+conservative matching, MRU ranking, launch-mode policy та Lua/legacy focus request.
+Індекс Desktop Entry aliases будується один раз на зміну native catalog.
+manual windowClass є authoritative override; command/folder без override не
+вгадуються. FocusHistoryID використовується лише якщо доступний; stable address
+order — fallback. Власна MRU історія обмежується наявними windows.
+
+Активація спочатку закриває layer keyboard focus, потім dispatch за точною
+перевіреною address. activeToplevel підтверджує результат; finite1500ms verification
+повідомляє непідтверджений focus, не запускаючи програму повторно. Це не timeout
+запуску програми. Індикатори перевіряють лише presence, MRU sort потрібен тільки
+під час активації. RunningIndicator — decorative Rectangle, не нова клітинка.
+Trailing clearance для останнього ряду залежить від налаштувань, не числа вікон:
+відкриття/закриття програми не зсуває icons і не змінює panel size.
+
+### Pages і стан вибору
+
+Backend.validate підтримує1–24 pages з унікальними ID, окремими occupancy/ID sets.
+Migration/prepare_icons обходять усі сторінки; старий main отримує назву в пам’яті.
+Pages.js — create/rename/remove/duplicate/reorder/transfer без native effects.
+Duplicate/copy separators створюють нові IDs, move зберігає ID за відсутності колізії.
+Перед додаванням item перевіряється вільне місце; source не видаляється при помилці.
+
+PageState тримає activeId, selected index і remembered canonical cells на сторінку.
+При page change вибір відновлюється за координатами, а не індексом чужої моделі.
+PageUp/Down, Shift+wheel і PageSwitcher викликають той самий switch. Кнопки runtime
+не отримують keyboard focus. Viewport скидається й reveal selection прокручує
+до вибраної іконки. Для single page reserve=0; неактивні items не інстанціюються.
+visibleEntries також не створює QML delegates для збережених позамежних pins.
+
+behavior.rememberPage/startPageId визначають initial policy. page-state backend action
+атомарно записує тільки pageId у local session.json, не переписує config при кожному
+перемиканні. Пошкоджений/застарілий session ID безпечно ігнорується. Session/history
+не експортуються; збережені preferences експортуються.
+
+### Архіви та транзакція
+
+backup_archive.py використовує тільки stdlib. Не викликає extractall. Read_regular
+відкриває NONBLOCK, перевіряє regular file/size і читає bounded snapshot (захищає
+також від зависання на FIFO). Zip metadata і member contents перевіряються до writes.
+Підтримані тільки Store/Deflate, raw64 MiB/expanded128 MiB/512 members;
+JSON2MiB, metadata 64 KiB, icons10MiB. CRC перевіряє ZipExtFile, SHA-256 звіряє
+immutable asset names. SVG DTD/entities/stylesheets/script/external href/url
+відхиляються, включно з UTF-16/32 headers. ZIP path types/traversal/duplicates/
+encryption/special files не допускаються. Старі system icon names лишаються names.
+
+Експорт будує normalized portable config copy: raw local customIcon переходить
+у hash-based icons ref без зміни поточної конфігурації. Тимчасовий ZIP fsync і
+os.replace; результат600. Власні commands потребують includeCommands=true після
+окремого UI consent. Секрети з інших джерел не читаються, commands не редагуються
+мовчки: literal секрет у command може потрапити в архів лише після підтвердження.
+
+Import preview повертає metadata/counts/fingerprint, не змінюючи файлів.
+Apply перечитує snapshot і звіряє fingerprint, schema та assets, перевіряє keys.
+Конфлікт/неможливість перевірки залишає чинні keys/autostart і notice. Stage під ROOT
+з regular600 files; os.link атомарно додає лише відсутні hash assets, нічого не
+перезаписуючи. Поточний config backup перед save через існуючу backend/integration
+transaction. При exception snapshot JSON відновлюється й прибираються лише newly
+created assets. Інші іконки збережені, тому старі JSON backups працездатні.
+Це rollback звичайних помилок; раптовий SIGKILL/power failure може залишити невикористані
+stage/hash files. Atomic JSON не стає частковим; hard-crash transaction recovery/locking
+із зовнішніми редакторами лишається окремим майбутнім удосконаленням.
+
+### Diagnostics, IPC і продуктивність
+
+Протокол JSON Lines залишив форму {action,config}. Optional actions:
+page-state, diagnostics, archive-preview/export/import, save-log, restart-runtime.
+Звичайні load/save/launch незмінні; config-bearing responses додатково містять
+lastPageId/unavailableFolders. Auxiliary responses не перетирають theme/config.
+BackendSession finite queue/watchdog/recovery/no-replay збережено. Diagnostic busy
+скидається також при backend fault. Повний error string у Settings footer обмежено
+двома рядками; повний текст тримається тільки в ErrorStore/popup/log.
+
+Diagnostics.qml не poll-ить зовнішні команди: snapshot лише при відкритті вкладки
+чи Refresh. diagnostics.py обмежує версії/timeouts, поля instance, log bytes/lines.
+До GUI/copy/export потрапляє allowlist відомих event categories/числових полів;
+довільні commands/stdout/stderr/environment не потрапляють у звіт. Raw rotating
+runtime.log лишається тільки локальним джерелом CLI logs. Folder availability cache
+TTL 30 s; запуск завжди робить fresh access check. Відсутні ярлики не видаляються.
+Icon Picker кешує completed metadata catalog до palette key change/manual refresh;
+картинки залишаються async/virtualized. Повторне відкриття не сканує FS заново.
+
+Restart confirmation використовує existing runtime.restart/flock. schedule_restart
+створює окремий transient user timer+unit з дозволеним session environment і затримкою1s,
+щоб helper пережив KillMode=control-group основного unit. Detached fallback допустимий
+тільки поза service; недоступний user bus у service дає справжню помилку. Немає
+Restart=always чи другого launcher daemon. Встановлювач і managed bindings не змінені.
+
+API звірено з [Hyprland model](https://quickshell.org/docs/v0.3.0/types/Quickshell.Hyprland/Hyprland/),
+[HyprlandToplevel](https://quickshell.org/docs/v0.3.0/types/Quickshell.Hyprland/HyprlandToplevel/),
+[DesktopEntry](https://quickshell.org/docs/v0.3.0/types/Quickshell/DesktopEntry/) та
+[актуальними dispatchers](https://wiki.hypr.land/configuring/core/dispatchers/),
+а також установленими qmltypes. lastIpcObject не обіцяє самостійного refresh усіх
+полів — це враховано event hydration. Реальний compositor focus потребує ручного тесту.

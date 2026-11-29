@@ -1,43 +1,40 @@
-# Подальший розвиток після v0.4.0
+# Стан і подальший розвиток після v0.5.0
 
-## Обов’язкове ручне приймання
+## Приймання релізу
 
-- Виконати V0_4_TESTING.md: чотири краї, system bar exclusive zones, compact lengths,
-  блоки/неповний блок, редагування, запуск поза сервісом, помилки та нова палітра.
-  Реальна сесія Hyprland для v0.4.0 ще не перевірена.
+Користувач підтвердив основну роботу v0.4.0: панель, чотири краї та блоки.
+Новий механізм помилок потребує окремої реальної перевірки. v0.5.0 реалізує
+поточний функціональний обсяг; її живе приймання ще не проведено агентом.
 
-- Виконати V0_3_1_TESTING.md: Icon Picker, SplitView, placement/move/context delete,
-  autoColor, live scale/scroll. Qt offscreen input перевірено автоматично.
+- Виконати V0_5_TESTING.md: blockSpacing, indicators/matching/focus/Shift, text
+  separators, page state, ZIP/rollback/keys, diagnostics/test errors/restart.
+- Перевірити all four edges, monitor scale/reserved areas/length modes й ті самі
+  Z/F10, service/reinstall, native dialogs і Icon Picker. Зберегти v0.4 regression.
+- Перевірити hidden idle щонайменше30–60 хвилин та повсякденну роботу кілька днів,
+  без дублів/накопичення процесів; короткі smoke tests не є доказом довгого uptime.
+- Помилки/краї/фокус у живому Hyprland фіксувати з версіями та очищеним звітом.
 
-- Виконати V0_3_TESTING.md: native/fallback dialogs, folder click/Enter, реальний
-  файловий менеджер, локальні іконки після перенесення оригіналу, редактор перегородок.
-- Виконати V0_2_TESTING.md у живій Omarchy-сесії: systemd mode, закриття термінала,
-  idle hidden 10–15 хвилин, restart, duplicate start і наступний login.
-- Перевірити Normal/zone=0, верхній край/hover, multi-monitor, scale і зміну bar height.
-- Перевірити вигляд після зміни теми, повернення manual opacity/radius та legacy bindings.
-- Якщо зупинка повториться, зіставити runtime.log, systemd journal і core; не вгадувати причину.
+## Можливий подальший розвиток після приймання
 
-## Наступні версії
+Не входить до реалізованого v0.5.0:
 
-- Додаткові сторінки з явною міграцією JSON.
-- Drag preview, undo/redo, доступність і зручність дуже великих сіток/малих екранів.
-- File watch замість двосекундного theme/config poll.
-- Краща підтримка складного GTK CSS за потреби реальних тем.
-- Міжпроцесний lock для зовнішніх редакторів config, політика очищення backup.
-- CI із headless Wayland compositor для справжніх geometry/focus/input tests.
-- PKGBUILD після графічного приймання.
+- CI з headless Wayland compositor для справжніх masks/focus/geometry scenarios.
+- File watch замість існуючого2s theme/config poll.
+- Durable recovery для перерваної power failure import transaction та спільний
+  lock для зовнішніх config editors; політика очищення старих backups/assets.
+- За потреби підтверджених реальних випадків — складніший theme CSS/matching.
+- Доступність, дуже великі сітки/малі екрани й пакування PKGBUILD після приймання.
 
-## Виконано
+Немає плану перетворювати Sidebar на taskbar replacement чи набір системних widgets.
 
-- v0.4.0: async launch/reaping, компактна черга помилок, native палітра, чотири краї,
-  блокова проєкція/inverse, орієнтований редактор, авто-перегородки й режими довжини.
-  Автоматичні/offscreen перевірки виконані; compositor-приймання відкрите.
+## Реалізовано
 
-- v0.3.1: Icon Picker, ліві властивості, placement/move preview, ID, видалення та autoColor.
-
-- v0.3.0: folder, локальні/системні overrides іконок із копіями у конфігурації,
-  незалежні separators та редактор властивостей. Автоматично перевірено; нові
-  графічні сценарії очікують ручного приймання. Схема лишається version:1.
-- Базову v0.1 користувач реально запустив, перевірив keys/settings/apps.
-- v0.2.0: незалежний runtime, bounded backend recovery, permanent logs, native reserved
-  areas, актуальні bar themes, legacy binding recognition, збереження конфігурації.
+- v0.5.0: незалежні міжблокові проміжки, native window indicators/focus modes,
+  текстові separator, optional pages, portable ZIP, diagnostics/безпечні test errors.
+  Кешування catalog/identity/folder status і regression tests. Потребує live приймання.
+- v0.4.0: async launch, compact errors, native palette, four edges/block projection,
+  auto separators і full/grid/custom lengths. Основне приймання користувачем підтверджено.
+- v0.3.1: Icon Picker, ліві властивості, gap preview/stable IDs/delete/autoColor.
+- v0.3.0: folders, managed icons, незалежні separator, schema1 additive migration.
+- v0.2.0: systemd/fallback runtime, bounded recovery, logs, Normal/zone0 і Lua integration.
+- v0.1: sparse grid, mouse/keyboard modes, installed apps, commands/settings.

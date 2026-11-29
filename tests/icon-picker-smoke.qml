@@ -9,6 +9,7 @@ ShellRoot {
     property int applied: 0
     property var currentTarget: ({kind:"folder"})
     property var grid: null
+    property var cachedIcons:null
     IconPicker {
         id: picker
         catalogCommand: ["python3",Quickshell.shellPath("icon-catalog-probe.py")]
@@ -47,11 +48,13 @@ ShellRoot {
                 for (const key of "folder") driver.keyClick(key,Qt.NoModifier,1);
             } else if (test.stage===2) {
                 if (picker.filtered.length!==1) return;
+                test.cachedIcons=picker.icons;
                 const tile=test.grid.itemAtIndex(0);
                 driver.mouseDoubleClickSequence(tile,tile.width/2,tile.height/2,Qt.LeftButton,Qt.NoModifier,1);
             } else if (test.stage===3) {
                 test.check(test.applied===1 && !picker.visible && test.currentTarget.customIcon.startsWith("file:"),"double click did not confirm folder icon");
                 test.currentTarget={kind:"command"}; picker.openFor(test.currentTarget);
+                test.check(picker.catalogLoaded && picker.icons===test.cachedIcons && !picker.busy,"reopening picker rescanned a completed catalog");
             } else if (test.stage===4) {
                 if (picker.busy || picker.filtered.length!==1) return;
                 test.click(test.grid.itemAtIndex(0));

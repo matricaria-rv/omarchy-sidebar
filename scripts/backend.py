@@ -20,19 +20,23 @@ import math
 from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
 import launching
+import backup_archive
+import diagnostics
+from types import SimpleNamespace
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
+    'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
     'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
     'behavior': {'toggleKey': 'SUPER + ALT + Z', 'settingsKey': 'SUPER + ALT + F10',
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
     'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True,
-    'activationFollowsPanel':True,'errorMode':'indicator'},
-    'pages': [{'id': 'main', 'items': []}]}
+    'activationFollowsPanel':True,'errorMode':'indicator','launchMode':'focus-shift','rememberPage':True,'startPageId':'main'},
+    'pages': [{'id': 'main', 'name':'Головна', 'items': []}]}
 
 
 def validate(value):
@@ -52,30 +56,33 @@ def validate(value):
               'edgeWidth': (1, 24), 'edgeStart': (0, 99), 'edgeEnd': (1, 100),
               'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000),
               'borderWidth':(0,8),'lengthPercent':(1,100),'autoSeparatorLength':(1,100),
-              'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1)}
+              'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1),'blockSpacing':(0,128),
+              'runningLength':(1,100),'runningThickness':(1,8),'runningOpacity':(0,1)}
     for group in ('appearance', 'behavior'):
         for key, val in result[group].items():
             if key in ranges:
                 low, high = ranges[key]
                 if isinstance(val, bool) or not isinstance(val, (int, float)) or not low <= val <= high:
                     raise ValueError(f'Invalid {key}: {val}')
-                if key not in ('opacity','autoSeparatorOpacity') and not isinstance(val, int):
+                if key not in ('opacity','autoSeparatorOpacity','runningOpacity') and not isinstance(val, int):
                     raise ValueError(f'{key} must be integer')
     for key in ('background', 'foreground', 'accent'):
         if not isinstance(result['appearance'][key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', result['appearance'][key]):
             raise ValueError(f'Invalid color: {key}')
     b = result['behavior']
     for group,key,values in (('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
-                             ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log'))):
+                             ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log')),('behavior','launchMode',('always','focus','focus-shift'))):
         if result[group][key] not in values: raise ValueError('Invalid '+key)
-    color=result['appearance']['autoSeparatorColor']
-    if not isinstance(color,str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}',color)): raise ValueError('Invalid autoSeparatorColor')
+    for key in ('autoSeparatorColor','runningColor'):
+        color=result['appearance'][key]
+        if not isinstance(color,str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}',color)): raise ValueError('Invalid '+key)
+    if result['appearance']['runningAutoColor'] is False and not result['appearance']['runningColor']: raise ValueError('Вкажіть ручний колір індикатора #rrggbb.')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('autoTheme', 'followBarStyle','autoSeparators'):
+    for key in ('autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
-    for key in ('autostart', 'blockFullscreen','activationFollowsPanel'):
+    for key in ('autostart', 'blockFullscreen','activationFollowsPanel','rememberPage'):
         if not isinstance(b[key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('toggleKey', 'settingsKey'):
@@ -83,50 +90,71 @@ def validate(value):
     if b['toggleKey'] == b['settingsKey']:
         raise ValueError('Shortcuts must differ')
     pages = value.get('pages', result['pages'])
-    if (not isinstance(pages, list) or len(pages) != 1
-            or not isinstance(pages[0], dict) or pages[0].get('id') != 'main'
-            or not isinstance(pages[0].get('items'), list)):
-        raise ValueError('Exactly one main page with an items array is supported')
-    occupied = set()
-    for item in pages[0]['items']:
-        if not isinstance(item, dict):
-            raise ValueError('Item must be an object')
-        pos = (item.get('row'), item.get('column'))
-        if any(not isinstance(n, int) or isinstance(n, bool) for n in pos) or min(pos) < 0 or max(pos) > 1000 or pos in occupied:
-            raise ValueError('Invalid or duplicate cell')
-        occupied.add(pos)
-        if item.get('kind') not in ('desktop', 'command', 'folder') or not isinstance(item.get('name'), str) or not item['name'].strip():
-            raise ValueError('Invalid item name or kind')
-        if not isinstance(item.get('icon', ''), str):
-            raise ValueError('Icon must be a string')
-        if not isinstance(item.get('customIcon', ''), str) or '\0' in item.get('customIcon', ''):
-            raise ValueError('Invalid custom icon')
-        key = {'desktop': 'desktopId', 'command': 'command', 'folder': 'path'}[item['kind']]
-        if not isinstance(item.get(key), str) or not item[key].strip() or '\0' in item[key]:
-            raise ValueError(f'Missing or invalid {key}')
-        if item['kind'] == 'folder': local_path(item['path'])
-    separators = pages[0].get('separators', [])
-    if not isinstance(separators, list) or len(separators) > 200:
-        raise ValueError('Invalid separators array (maximum 200)')
-    for separator in separators:
-        if not isinstance(separator, dict) or separator.get('kind') != 'separator':
-            raise ValueError('Invalid separator')
-        for key, default, low, high in (('position', 1, 0, 1000), ('length', 70, 1, 100),
-                                        ('thickness', 1, 1, 16), ('opacity', 0.4, 0, 1), ('offset', 0, -2000, 2000)):
-            number = separator.get(key, default)
-            if type(number) not in (int, float) or not math.isfinite(number) or not low <= number <= high:
-                raise ValueError('Invalid separator '+key)
-        color = separator.get('color', '')
-        if not isinstance(color, str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}', color)):
-            raise ValueError('Invalid separator color')
-        if 'autoColor' in separator and not isinstance(separator['autoColor'], bool):
-            raise ValueError('Invalid separator autoColor')
-        if separator.get('autoColor') is False and not color:
-            raise ValueError('Для ручного кольору перегородки вкажіть #rrggbb.')
-        if 'id' in separator and (not isinstance(separator['id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', separator['id'])):
-            raise ValueError('Invalid separator id')
-    ids = [separator['id'] for separator in separators if 'id' in separator]
-    if len(ids) != len(set(ids)): raise ValueError('Duplicate separator id')
+    if not isinstance(pages,list) or not 1<=len(pages)<=24:
+        raise ValueError('Потрібно від 1 до 24 сторінок.')
+    page_ids=set()
+    for page in pages:
+        if not isinstance(page,dict) or not isinstance(page.get('id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',page['id']) or page['id'] in page_ids:
+            raise ValueError('Invalid or duplicate page id')
+        page_ids.add(page['id'])
+        if not isinstance(page.get('name',page['id']),str) or not 1<=len(page.get('name',page['id']).strip())<=100:
+            raise ValueError('Invalid page name')
+        if not isinstance(page.get('items'),list): raise ValueError('Invalid page items')
+        occupied = set()
+        for item in page['items']:
+            if not isinstance(item, dict):
+                raise ValueError('Item must be an object')
+            pos = (item.get('row'), item.get('column'))
+            if any(not isinstance(n, int) or isinstance(n, bool) for n in pos) or min(pos) < 0 or max(pos) > 1000 or pos in occupied:
+                raise ValueError('Invalid or duplicate cell')
+            occupied.add(pos)
+            if item.get('kind') not in ('desktop', 'command', 'folder') or not isinstance(item.get('name'), str) or not item['name'].strip():
+                raise ValueError('Invalid item name or kind')
+            if not isinstance(item.get('icon', ''), str):
+                raise ValueError('Icon must be a string')
+            if not isinstance(item.get('customIcon', ''), str) or '\0' in item.get('customIcon', ''):
+                raise ValueError('Invalid custom icon')
+            key = {'desktop': 'desktopId', 'command': 'command', 'folder': 'path'}[item['kind']]
+            if not isinstance(item.get(key), str) or not item[key].strip() or '\0' in item[key]:
+                raise ValueError(f'Missing or invalid {key}')
+            if item['kind'] == 'folder': local_path(item['path'])
+            manual = item.get('windowClass', '')
+            if not isinstance(manual,str) or len(manual)>200 or any(ord(c)<32 for c in manual):
+                raise ValueError('Invalid windowClass')
+        separators = page.get('separators', [])
+        if not isinstance(separators, list) or len(separators) > 200:
+            raise ValueError('Invalid separators array (maximum 200)')
+        for separator in separators:
+            if not isinstance(separator, dict) or separator.get('kind') != 'separator':
+                raise ValueError('Invalid separator')
+            for key, default, low, high in (('position', 1, 0, 1000), ('length', 70, 1, 100),
+                                            ('thickness', 1, 1, 16), ('opacity', 0.4, 0, 1), ('offset', 0, -2000, 2000)):
+                number = separator.get(key, default)
+                if type(number) not in (int, float) or not math.isfinite(number) or not low <= number <= high:
+                    raise ValueError('Invalid separator '+key)
+            color = separator.get('color', '')
+            if not isinstance(color, str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}', color)):
+                raise ValueError('Invalid separator color')
+            if 'autoColor' in separator and not isinstance(separator['autoColor'], bool):
+                raise ValueError('Invalid separator autoColor')
+            if separator.get('autoColor') is False and not color:
+                raise ValueError('Для ручного кольору перегородки вкажіть #rrggbb.')
+            if 'id' in separator and (not isinstance(separator['id'], str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', separator['id'])):
+                raise ValueError('Invalid separator id')
+            for key,default,low,high in (('fontSize',14,6,48),('textGap',6,0,48),('textOpacity',1,0,1)):
+                number=separator.get(key,default)
+                if type(number) not in (int,float) or not math.isfinite(number) or not low<=number<=high: raise ValueError('Invalid separator '+key)
+            if not isinstance(separator.get('text',''),str) or len(separator.get('text',''))>256 or '\0' in separator.get('text',''): raise ValueError('Invalid separator text')
+            if type(separator.get('bold',True)) is not bool: raise ValueError('Invalid separator bold')
+            for key,values,default in (('displayMode',('line','lineText','text'),'line'),('textAlign',('left','center','right'),'center'),('textColorRole',('accent','foreground','custom'),'accent')):
+                if separator.get(key,default) not in values: raise ValueError('Invalid separator '+key)
+            text_color=separator.get('textColor','')
+            if not isinstance(text_color,str) or (text_color and not re.fullmatch(r'#[0-9a-fA-F]{6}',text_color)): raise ValueError('Invalid separator textColor')
+            if separator.get('textColorRole')=='custom' and not text_color: raise ValueError('Вкажіть власний колір тексту #rrggbb.')
+        ids = [separator['id'] for separator in separators if 'id' in separator]
+        if len(ids) != len(set(ids)): raise ValueError('Duplicate separator id')
+    if 'startPageId' not in value.get('behavior',{}): b['startPageId']=pages[0]['id']
+    if not isinstance(b['startPageId'],str) or b['startPageId'] not in page_ids: raise ValueError('Початкова сторінка не існує.')
     result['pages'] = copy.deepcopy(pages)
     return result
 
@@ -134,17 +162,19 @@ def validate(value):
 def migrate_separators(config):
     """Add deterministic legacy IDs in memory; persist only on explicit save."""
     config = copy.deepcopy(config)
-    existing = {s['id'] for s in config['pages'][0].get('separators', []) if s.get('id')}
-    for index, separator in enumerate(config['pages'][0].get('separators', [])):
-        if 'id' not in separator:
-            seed = str(index)+':'+json.dumps(separator, sort_keys=True, ensure_ascii=False)
-            identifier = 'sep-'+uuid.uuid5(uuid.NAMESPACE_URL, seed).hex
-            attempt = 0
-            while identifier in existing:
-                attempt += 1
-                identifier = 'sep-'+uuid.uuid5(uuid.NAMESPACE_URL, seed+':'+str(attempt)).hex
-            separator['id'] = identifier; existing.add(identifier)
-        separator.setdefault('autoColor', not bool(separator.get('color')))
+    for page in config['pages']:
+        page.setdefault('name','Головна' if page['id']=='main' else page['id'])
+        existing = {s['id'] for s in page.get('separators', []) if s.get('id')}
+        for index, separator in enumerate(page.get('separators', [])):
+            if 'id' not in separator:
+                seed = str(index)+':'+json.dumps(separator, sort_keys=True, ensure_ascii=False)
+                identifier = 'sep-'+uuid.uuid5(uuid.NAMESPACE_URL, seed).hex
+                attempt = 0
+                while identifier in existing:
+                    attempt += 1
+                    identifier = 'sep-'+uuid.uuid5(uuid.NAMESPACE_URL, seed+':'+str(attempt)).hex
+                separator['id'] = identifier; existing.add(identifier)
+            separator.setdefault('autoColor', not bool(separator.get('color')))
     return config
 
 
@@ -216,9 +246,10 @@ def import_icon(value):
 
 def prepare_icons(config):
     config = migrate_separators(config)
-    for item in config['pages'][0]['items']:
-        if item.get('customIcon'): item['customIcon'] = import_icon(item['customIcon'])
-        if item['kind'] == 'folder': item['path'] = str(local_path(item['path']))
+    for page in config['pages']:
+        for item in page['items']:
+            if item.get('customIcon'): item['customIcon'] = import_icon(item['customIcon'])
+            if item['kind'] == 'folder': item['path'] = str(local_path(item['path']))
     return config
 
 
@@ -825,9 +856,40 @@ def write_config(config):
     write_changed(ROOT / 'config.json', json.dumps(config, ensure_ascii=False, indent=2) + '\n')
 
 
+def archive_api():
+    return SimpleNamespace(ROOT=ROOT,load=load,validate=validate,local_path=local_path,backup=backup,
+                           handle=handle,check_conflicts=check_conflicts,atomic=atomic,theme=theme,read_bindings=read_bindings,
+                           verified_lua_bindings=verified_lua_bindings,owned_binding=owned_binding,
+                           shortcut_chord=shortcut_chord,binding_chord=binding_chord,owned_command_action=owned_command_action)
+
+
+def last_page(config):
+    try:
+        with (ROOT/'session.json').open() as stream: state=json.loads(stream.read(4096))
+        identifier=state.get('pageId') if isinstance(state,dict) else None
+        if isinstance(identifier,str) and identifier in {p['id'] for p in config['pages']}: return identifier
+    except (OSError,ValueError): pass
+    return config['behavior']['startPageId']
+
+
 def handle(request):
-    if not isinstance(request, dict) or request.get('action') not in ('load', 'save', 'launch'):
+    if not isinstance(request, dict) or request.get('action') not in ('load', 'save', 'launch','page-state','diagnostics','archive-preview','archive-export','archive-import','save-log','restart-runtime'):
         raise ValueError('Unknown backend action')
+    action=request['action'];value=request.get('config')
+    if action=='diagnostics': return dict(action=action,diagnostics=diagnostics.report(archive_api()))
+    if action=='archive-preview': return dict(action=action,archive=backup_archive.preview(value['path'],archive_api()))
+    if action=='archive-export': return dict(action=action,archive=backup_archive.export(value['path'],archive_api(),allow_commands=value.get('includeCommands') is True))
+    if action=='archive-import': return backup_archive.apply(value['path'],value['fingerprint'],archive_api())
+    if action=='save-log':
+        diagnostics.export_log(value['path'],archive_api());return dict(action=action)
+    if action=='restart-runtime':
+        import runtime
+        runtime.schedule_restart();return dict(action=action)
+    if action=='page-state':
+        config=load()
+        if value.get('pageId') not in {p['id'] for p in config['pages']}: raise ValueError('Unknown page')
+        if config['behavior']['rememberPage']: atomic(ROOT/'session.json',json.dumps(dict(pageId=value['pageId'])))
+        return dict(action=action)
     launch_id=None
     if request['action'] == 'launch':
         item = request['config']
@@ -844,7 +906,8 @@ def handle(request):
             integrate(config, persist=True)
         else:
             write_config(config)
-    return {'config': load(), 'theme': theme(), 'action': request['action'], 'iconRoot': ROOT.as_uri()+'/',
+    config=load()
+    return {'config': config, 'lastPageId':last_page(config),'unavailableFolders':diagnostics.unavailable_folders(config,local_path), 'theme': theme(), 'action': request['action'], 'iconRoot': ROOT.as_uri()+'/',
             'launchId':launch_id,'events':launching.drain(str(ROOT))}
 
 

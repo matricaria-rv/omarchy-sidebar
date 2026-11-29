@@ -1,4 +1,4 @@
-# Специфікація Omarchy Sidebar v0.4.0
+# Специфікація Omarchy Sidebar v0.5.0
 
 ## Призначення і платформа
 
@@ -40,8 +40,8 @@ GLib/GIO, Qt Quick Controls, Quickshell. Робота без root; привіл�
 
 | Дія | Початкова комбінація |
 |---|---|
-| Відкрити/закрити | Super+Z |
-| Налаштування | Super+Shift+Z |
+| Відкрити/закрити | Super+Alt+Z |
+| Налаштування | Super+Alt+F10 |
 | Вибір | Стрілки |
 | Запуск | Enter |
 | Закрити | Esc |
@@ -244,3 +244,98 @@ installer transaction та systemd runtime не переписувати зар�
 Обов’язкові автоматичні регресії запуску, черги, палітри, block/inverse, gaps,
 перегородок, navigation, міграції й повторного встановлення. Реальне приймання
 всіх чотирьох країв — окремо за V0_4_TESTING.md, без підміни його offscreen lint/tests.
+
+## Вимоги v0.5.0 (мають пріоритет над історичними обмеженнями)
+
+### Незалежна геометрія блоків
+
+- blockSpacing: integer0–128 логічних px, default48, незалежний від spacing.
+- Проміжок між блоками замінює звичайний gap лише на межі блоків у horizontal.
+  Координати row/column/project/unproject не змінюються. Pixel geometry, extent,
+  scroll, navigation reveal, hit testing і previews враховують blockSpacing.
+- Автоматичні й користувацькі межові лінії — посередині проміжку; JSON не містить
+  похідних автоматичних ліній. Обидва редактор/панель використовують GridLayout.js.
+
+### Відкриті вікна та запуск
+
+- Реактивні Hyprland.toplevels/activeToplevel, DesktopEntries.startupClass і ID;
+  class/initialClass через lastIpcObject, appId через Wayland handle. Не зіставляти
+  лише за title й не запускати частий зовнішній hyprctl poll.
+- Автоматичний збіг приймається лише за однозначного власника identity token.
+  Ручний windowClass (до 200 символів) є точним override для будь-якого ярлика.
+  Фоновий процес без вікна не є відкритою програмою; враховуються всі workspaces/outputs.
+- showRunning=true, runningLength=30 (1–100%), runningThickness=3 (1–8px),
+  runningOpacity=1 (0–1), runningAutoColor=true, runningColor порожній/defaultaccent.
+  Смужка з невеликим radius під іконкою не впливає на клітинки чи стан навігації.
+- launchMode: always, focus, focus-shift(default). Shift+клік/Enter обходить focus
+  лише у третьому режимі. За відсутності достовірного вікна — існуючий async launch.
+  Не гарантувати додатковий екземпляр single-instance програм.
+- Вибір вікна: локальна MRU історія, native focusHistoryID, далі адреса. Lua/legacy
+  focus dispatch за точною адресою; підтвердження через activeToplevel, без replay
+  чи автоматичного дублювання програми при невдалому focus.
+
+### Декоративний текст у separator
+
+- Та сама модель page.separators/stable IDs, optional displayMode line(default),
+  lineText, text. Старі лінії не перетворювати примусово.
+- Optional text (до 256), fontSize6–48(default14), bold=true, textAlign
+  left/center/right, textGap0–48(default6), textColorRole accent(default)/foreground/custom,
+  textColor, textOpacity0–1(default1). color/autoColor/opacity/length/thickness/offset
+  лінії лишаються незалежними. Типовий автоматичний колір обох — accent.
+- Текст входить у placement/move preview, але preview ніколи не є JSON.
+  Збережено confirm/cancel/select/delete та механізм міжрядкових gap zones.
+- Усередині блоку текст горизонтальний, на вертикальній межі також не повертається.
+  Розмір обмежується вільним gap, довгі назви скорочуються з tooltip. За нульового
+  доступного місця текст не малюється поверх іконок. Legacy дробові лінії збережені;
+  текст у дробовій позиції всередині ряду приховується до достатнього проміжку.
+- Runtime: жодних кліків/keyboard focus, тільки пасивний hover для повного тексту.
+  У placement preview hover вимкнений, щоб не витісняти gap MouseArea.
+
+### Сторінки
+
+- 1–24 незалежних pages зі stable unique id, name, items, separators. Одна сторінка
+  є стандартом, розміри/стиль/поведінка спільні. Старий main мігрує в пам’яті.
+- Налаштування: створення/rename/duplicate/reorder/delete(confirm), не видаляти
+  останню; move/copy вибраного item або separator на іншу сторінку. За конфлікту
+  клітинок — вільна комірка або відмова без втрати джерела.
+- PageUp/PageDown, Shift+wheel і compact clickable indicators; normal wheel — scroll.
+  Для однієї сторінки немає додаткового резерву чи видимих перемикачів.
+- rememberPage=true і startPageId=main(default); local session.json лише для ID.
+  Якщо rememberPage=false, початкова сторінка відновлюється при mouse/keyboard open.
+  Keyboard selection запам’ятовується за canonical cell, invalid/empty pages мають
+  коректний selection=-1 або першу доступну іконку. Не створювати неактивні grids.
+
+### Переносні копії
+
+- ZIP formatVersion1: config.json, metadata.json (appVersion/createdAt UTC), icons/.
+  Експортується лише збережена конфігурація з усіма pages/assets/preferences/keys.
+  Без environment/system credentials/raw logs. Власні команди зберігаються точно;
+  їх експорт потребує окремої згоди через можливі секрети, вписані користувачем.
+- GUI FileDialogs, preview metadata/counts і commands warning до import confirmation;
+  dirty draft warning. Import не виконує команди/скрипти чи Desktop Entry з архіву.
+- Валідація schema, fingerprint, file paths, CRC, hashes, signatures та обмежень.
+  Лише Store/Deflate; raw archive≤64 MiB, expanded≤128 MiB, members≤512,
+  config≤2MiB, metadata≤64KiB, icon≤10MiB.
+- Відхиляти traversal/absolute paths, duplicates, symlinks/special files/encryption,
+  unsupported members/compression, зовнішні ресурси/script/DTD у SVG.
+- Перед зміною — backup поточного JSON, stage immutable icons, config save через
+  existing integration transaction. Помилка відновлює попередній JSON і прибирає
+  тільки нові assets; старі іконки не видаляються. Некоректний архів не змінює config.
+- Відсутні desktop/folder ярлики не видаляти; показувати unavailable marker.
+  Imported key conflicts/недоступна перевірка зберігають чинні keys/autostart із notice.
+
+### Діагностика й приймання
+
+- Четверта вкладка: versions, main/backend/service, uptime, restarts, integration,
+  keys, theme source/background/accent/foreground, active error count.
+- Read-on-demand bounded logs, level filter, refresh, copy report, save sanitized log.
+  Не включати довільні commands/stderr/environment/credentials у GUI report/export.
+- Штучна звичайна/довга помилка через існуючий ErrorStore, accumulate/clear без
+  аварії чи config mutation. Runtime restart лише після підтвердження/dirty warning,
+  через чинний flock/runtime, helper поза основним service cgroup.
+- Зберегти v0.4 async launches, four edges, block mapping, lengths, focus modes,
+  hover/key highlights, icons/folders, systemd/IPC/reinstall і SUPER+ALT+Z/F10.
+- Нових важких залежностей немає. On-demand diagnostics, native events, cached
+  catalog/identities/folder availability, лише активна grid. Тривалу стабільність
+  не вважати доведеною короткими smoke tests; окремий V0_5_TESTING.md обов’язковий.
+- Не додавати pin-open, folder preview, taskbar replacement чи сторонні widgets.

@@ -81,11 +81,14 @@ ShellRoot {
             } else if (test.stage === 9) {
                 test.check(settings.placing && settings.movingSeparatorId===test.createdId,"move mode missing");
                 settings.draft.appearance.iconSize=64; settings.revision++;
-                const view=test.canvas.scroll.contentItem as Flickable;
-                view.contentY=3*test.canvas.pitch;
-                test.move(7,false);
+                Qt.callLater(()=>{
+                    const view=test.canvas.scroll.contentItem as Flickable;
+                    view.contentY=7*test.canvas.pitch-test.canvas.height/2;
+                    Qt.callLater(()=>test.move(7,false));
+                });
             } else if (test.stage === 10) {
-                test.check(test.canvas.previewVisible && test.canvas.hoverGap===7,"scroll/size gap hover failed");
+                const p=test.point(7,false),view=test.canvas.scroll.contentItem as Flickable;
+                test.check(test.canvas.previewVisible && test.canvas.hoverGap===7,"scroll/size gap hover failed: point="+p+" bounds="+test.canvas.width+","+test.canvas.height+" content="+view.contentX+","+view.contentY+" gap="+test.canvas.hoverGap+" pitch="+test.canvas.pitch);
                 test.check(settings.separatorById(test.createdId).position===1,"move changed JSON before confirmation");
                 test.click(7);
             } else if (test.stage === 11) {
@@ -96,7 +99,7 @@ ShellRoot {
             } else if (test.stage === 12) {
                 test.check(test.canvas.sideways && test.canvas.columns===12 && test.canvas.rows===3,"horizontal block geometry failed");
                 const view=test.canvas.scroll.contentItem as Flickable; view.contentY=0; view.contentX=3*test.canvas.pitch;
-                const point=test.canvas.contentSurface.mapToItem(test.canvas,4*test.canvas.pitch+20,20);
+                const point=test.canvas.contentSurface.mapToItem(test.canvas,4*test.canvas.pitch+(test.canvas.blockSpacing-test.canvas.gapSize)+20,20);
                 driver.mouseClick(test.canvas,point.x,point.y,Qt.LeftButton,Qt.NoModifier,1);
             } else if (test.stage === 13) {
                 test.check(settings.cell===10,"horizontal click did not invert to canonical cell");
@@ -104,7 +107,7 @@ ShellRoot {
                 test.check(settings.itemAt(10).row===3 && settings.itemAt(10).column===1,"horizontal add rewrote base coordinates");
                 test.coordinates=JSON.stringify(settings.draft.pages[0].items);
                 settings.addSeparator();
-                const point=test.canvas.contentSurface.mapToItem(test.canvas,3*test.canvas.pitch+30,test.canvas.pitch-test.canvas.gapSize/2);
+                const point=test.canvas.contentSurface.mapToItem(test.canvas,3*test.canvas.pitch+(test.canvas.blockSpacing-test.canvas.gapSize)+30,test.canvas.pitch-test.canvas.gapSize/2);
                 driver.mouseMove(test.canvas,point.x,point.y,1);
                 driver.mouseClick(test.canvas,point.x,point.y,Qt.LeftButton,Qt.NoModifier,1);
             } else if (test.stage === 14) {

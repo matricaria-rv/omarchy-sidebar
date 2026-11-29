@@ -11,7 +11,7 @@ Frame {
     required property color accent
     property string iconRoot: ""
     property int revision: 0
-    property color separatorForeground: foreground
+    property color separatorForeground: accent
     readonly property bool separator: !!entry && entry.kind === "separator"
     signal changed()
     signal pickIconRequested()
@@ -63,11 +63,37 @@ Frame {
         }
         Label { visible: !editor.separator; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: editor.foreground; text: "Файл іконки копіюється при збереженні (до 10 MiB)." }
         Label { visible: !editor.separator && iconPreview.failed; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: editor.foreground; text: "Не вдалося відобразити іконку; використано стандартну." }
+        TextField {visible:!editor.separator;Layout.fillWidth:true;placeholderText:"Точний class/app ID вікна (необов’язково)";maximumLength:200;text:editor.value("windowClass","");onTextEdited:editor.update("windowClass",text)}
+        ColumnLayout {
+            visible:editor.separator;Layout.fillWidth:true
+            ComboBox {
+                Layout.fillWidth:true;model:["Тільки лінія","Лінія з текстом","Тільки текст"]
+                currentIndex:Math.max(0,["line","lineText","text"].indexOf(editor.value("displayMode","line")))
+                onActivated:editor.update("displayMode",["line","lineText","text"][currentIndex])
+            }
+            TextField {Layout.fillWidth:true;placeholderText:"Текст перегородки";maximumLength:256;text:editor.value("text","");onTextEdited:editor.update("text",text)}
+            CheckBox {text:"Жирний шрифт";checked:editor.value("bold",true);onToggled:editor.update("bold",checked)}
+            ComboBox {
+                Layout.fillWidth:true;model:["Ліворуч / на початку","По центру","Праворуч / у кінці"]
+                currentIndex:Math.max(0,["left","center","right"].indexOf(editor.value("textAlign","center")))
+                onActivated:editor.update("textAlign",["left","center","right"][currentIndex])
+            }
+            ComboBox {
+                Layout.fillWidth:true;model:["Текст: accent теми","Текст: foreground","Текст: власний колір"]
+                currentIndex:Math.max(0,["accent","foreground","custom"].indexOf(editor.value("textColorRole","accent")))
+                onActivated:{if(currentIndex===2 && !editor.value("textColor","")) editor.update("textColor",editor.accent.toString());editor.update("textColorRole",["accent","foreground","custom"][currentIndex]);}
+            }
+            TextField {Layout.fillWidth:true;enabled:editor.value("textColorRole","accent")==="custom";placeholderText:"Колір тексту #rrggbb";text:editor.value("textColor","");onTextEdited:editor.update("textColor",text)}
+            Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;text:"Текст обмежується вільним проміжком; збільште відступи для великих заголовків.";color:editor.foreground}
+        }
         GridLayout {
             visible: editor.separator
             columns: 4
             Repeater {
-                model: [{key:"position",label:"Між рядами",min:0,max:1000,scale:100,defaultValue:1},
+                model: [{key:"fontSize",label:"Шрифт, px",min:6,max:48,scale:1,defaultValue:14},
+                        {key:"textGap",label:"Від тексту до лінії",min:0,max:48,scale:1,defaultValue:6},
+                        {key:"textOpacity",label:"Непрозорість тексту, %",min:0,max:1,scale:100,defaultValue:1},
+                        {key:"position",label:"Між рядами",min:0,max:1000,scale:100,defaultValue:1},
                         {key:"length",label:"Довжина, %",min:1,max:100,scale:1,defaultValue:70},
                         {key:"thickness",label:"Товщина, px",min:1,max:16,scale:1,defaultValue:1},
                         {key:"opacity",label:"Непрозорість, %",min:0,max:1,scale:100,defaultValue:0.4},
@@ -83,8 +109,8 @@ Frame {
                         from: field.modelData.min * field.modelData.scale
                         to: field.modelData.max * field.modelData.scale
                         value: Math.round(editor.value(field.modelData.key, field.modelData.defaultValue) * field.modelData.scale)
-                        textFromValue: (value, locale) => Number(field.modelData.key === "opacity" ? value : value / field.modelData.scale).toLocaleString(locale, "f", field.modelData.scale === 100 && field.modelData.key !== "opacity" ? 2 : 0)
-                        valueFromText: (text, locale) => Math.round(Number.fromLocaleString(locale, text) * (field.modelData.key === "opacity" ? 1 : field.modelData.scale))
+                        textFromValue: (value, locale) => Number((field.modelData.key === "opacity" || field.modelData.key === "textOpacity") ? value : value / field.modelData.scale).toLocaleString(locale, "f", field.modelData.scale === 100 && (field.modelData.key !== "opacity" && field.modelData.key !== "textOpacity") ? 2 : 0)
+                        valueFromText: (text, locale) => Math.round(Number.fromLocaleString(locale, text) * ((field.modelData.key === "opacity" || field.modelData.key === "textOpacity") ? 1 : field.modelData.scale))
                         // Opacity displays percentages; position accepts fractional row boundaries.
                         onValueModified: editor.update(field.modelData.key, value / field.modelData.scale)
                     }
@@ -102,8 +128,8 @@ Frame {
         }
         Item {
             visible: editor.separator
-            Layout.fillWidth: true; Layout.preferredHeight: 24
-            SeparatorLine { entry: editor.entry || ({}); areaWidth: parent.width; pitch: 0; y: 12; themeColor: editor.separatorForeground; revision: editor.revision }
+            Layout.fillWidth: true; Layout.preferredHeight: 32; clip:true
+            SeparatorLine { entry: editor.entry || ({}); areaWidth: parent.width; pitch:24;gap:24;y:(parent.height-height)/2;foregroundColor:editor.foreground; themeColor: editor.separatorForeground; revision: editor.revision }
         }
     }
 }

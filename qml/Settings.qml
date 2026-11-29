@@ -3,11 +3,17 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import "Pages.js" as Pages
 
 FloatingWindow {
     id: window
     required property var controller
     property var draft: null
+    property string editPageId: "main"
+    property string themeKey: ""
+    property string baseline: ""
+    readonly property bool dirty: revision>=0 && !!draft && JSON.stringify(draft)!==baseline
+    readonly property var draftPage: revision>=0 && draft ? (draft.pages.find(p=>p.id===editPageId)||draft.pages[0]) : null
     property int cell: 0
     property var dragged: null
     property int draggedIndex: -1
@@ -19,11 +25,13 @@ FloatingWindow {
     property string iconRoot: ""
     property var iconTarget: null
     property alias iconPicker: picker
-    readonly property var separators: revision >= 0 && draft ? (draft.pages[0].separators || []).slice() : []
+    readonly property var separators: revision >= 0 && draftPage ? (draftPage.separators || []).slice() : []
     readonly property var editingEntry: selectedSeparatorId ? separatorById(selectedSeparatorId) : itemAt(cell, revision)
     readonly property bool saving: controller.saveStatus === "Збереження…"
     function acceptSaved(config) {
         draft = normalizedDraft(config);
+        if(!draft.pages.some(p=>p.id===editPageId)) editPageId=draft.pages[0].id;
+        baseline=JSON.stringify(draft);
         if (!separatorById(selectedSeparatorId)) selectedSeparatorId = "";
         revision++;
     }
@@ -48,6 +56,8 @@ FloatingWindow {
             dragged = null;
             draggedIndex = -1;
             draft = normalizedDraft(window.controller.config);
+            editPageId=draft.pages.some(p=>p.id===window.controller.activePageId) ? window.controller.activePageId : draft.pages[0].id;
+            baseline=JSON.stringify(draft);
             cancelPlacement(); leftTabs.currentIndex = 0;
         }
         minimized = false;
@@ -58,12 +68,12 @@ FloatingWindow {
     onVisibleChanged: { console.info("settings visibility=" + visible); if (!visible) { cancelPlacement(); propertyEditor.closeDialogs(); picker.visible = false; } }
     onBackingWindowVisibleChanged: console.info("settings mapped=" + backingWindowVisible)
     function itemAt(index, currentRevision) {
-        if (!draft || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return null;
-        return draft.pages[0].items.find(i => i.row === Math.floor(index / draft.appearance.columns) && i.column === index % draft.appearance.columns) || null;
+        if (!draftPage || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return null;
+        return draftPage.items.find(i => i.row === Math.floor(index / draft.appearance.columns) && i.column === index % draft.appearance.columns) || null;
     }
     function put(index, item, sourceIndex) {
         if (!draft || !item || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return;
-        var items = draft.pages[0].items;
+        var items = draftPage.items;
         var target = itemAt(index);
         var source = sourceIndex >= 0 ? itemAt(sourceIndex) : null;
         if (source === target && source) return;
@@ -82,7 +92,7 @@ FloatingWindow {
     }
     function remove(index) {
         var item = itemAt(index);
-        if (item) draft.pages[0].items.splice(draft.pages[0].items.indexOf(item), 1);
+        if (item) draftPage.items.splice(draftPage.items.indexOf(item), 1);
         revision++;
     }
     function addFolder(openDialog) {
@@ -100,18 +110,34 @@ FloatingWindow {
         put(cell, {kind:"folder", name:"Папка", path:Quickshell.env("HOME"), icon:"folder"}, -1);
         if (openDialog !== false) propertyEditor.chooseFolder();
     }
+    function selectDraftPage(id) {
+        if(!draft || !draft.pages.some(p=>p.id===id)) return;
+        cancelPlacement();editPageId=id;cell=0;selectedSeparatorId="";dragged=null;draggedIndex=-1;iconTarget=null;picker.visible=false;revision++;
+    }
+    function nextDraftPage(delta) {
+        if(!draft || draft.pages.length<2) return;
+        const index=draft.pages.findIndex(p=>p.id===editPageId);
+        selectDraftPage(draft.pages[(index+delta+draft.pages.length)%draft.pages.length].id);
+    }
+    function transferSelected(targetId,copy) {
+        try {
+            if(Pages.transfer(draft,editPageId,targetId,editingEntry,copy)) {cancelPlacement();selectedSeparatorId="";cell=-1;revision++;}
+        } catch(error) {controller.error=String(error);}
+    }
     function normalizedDraft(config) {
         const copy = JSON.parse(JSON.stringify(config));
-        const seen = new Set();
-        for (const entry of (copy.pages[0].separators || [])) {
-            if (!entry.id || seen.has(entry.id)) entry.id = newSeparatorId();
-            seen.add(entry.id);
-            if (entry.autoColor === undefined) entry.autoColor = !entry.color;
+        for(const page of copy.pages) {
+            const seen = new Set();
+            for (const entry of (page.separators || [])) {
+                if (!entry.id || seen.has(entry.id)) entry.id = newSeparatorId();
+                seen.add(entry.id);
+                if (entry.autoColor === undefined) entry.autoColor = !entry.color;
+            }
         }
         return copy;
     }
     function newSeparatorId() { return "sep-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
-    function separatorById(id) { return revision >= 0 && draft ? (draft.pages[0].separators || []).find(entry => entry.id === id) || null : null; }
+    function separatorById(id) { return revision >= 0 && draftPage ? (draftPage.separators || []).find(entry => entry.id === id) || null : null; }
     function selectCell(index) { cell = index; selectedSeparatorId = ""; leftTabs.currentIndex = 1; }
     function selectSeparator(id) { if (separatorById(id)) { selectedSeparatorId = id; leftTabs.currentIndex = 1; } }
     function addSeparator() {
@@ -140,14 +166,14 @@ FloatingWindow {
             if (separators.length >= 200) { controller.error = "Максимум 200 перегородок."; cancelPlacement(); return; }
             const entry = previewSeparator(position);
             entry.id = newSeparatorId(); id = entry.id;
-            draft.pages[0].separators = (draft.pages[0].separators || []).concat([entry]);
+            draftPage.separators = (draftPage.separators || []).concat([entry]);
         }
         revision++;
         cancelPlacement(); selectSeparator(id);
     }
     function removeSeparator(id) {
         if (!separatorById(id)) return;
-        draft.pages[0].separators = draft.pages[0].separators.filter(entry => entry.id !== id);
+        draftPage.separators = draftPage.separators.filter(entry => entry.id !== id);
         if (movingSeparatorId === id) cancelPlacement();
         if (selectedSeparatorId === id) { selectedSeparatorId = ""; cell = -1; }
         revision++;
@@ -155,6 +181,7 @@ FloatingWindow {
     function removeSelected() { if (selectedSeparatorId) removeSeparator(selectedSeparatorId); else remove(cell); }
     IconPicker {
         id: picker
+        cacheKey: window.themeKey
         parentWindow: window
         foreground: window.controller.foreground; background: window.controller.background; accent: window.controller.accent
         onChosen: value => {
@@ -164,11 +191,13 @@ FloatingWindow {
     }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 16
+        PageManager { Layout.fillWidth:true;editor:window;enabled:!!window.draft && !window.saving }
         TabBar {
-            id: tabs; Layout.fillWidth: true
+            id: tabs; objectName:"mainTabs"; Layout.fillWidth: true
             TabButton { text: "Програми" }
             TabButton { text: "Зовнішній вигляд" }
             TabButton { text: "Поведінка" }
+            TabButton { text: "Діагностика" }
         }
         StackLayout {
             enabled: !window.saving && !picker.visible
@@ -243,6 +272,16 @@ FloatingWindow {
                                 }
                                 Button { visible: !!window.selectedSeparatorId; text: "Перемістити між рядами"; onClicked: window.beginMove(window.selectedSeparatorId) }
                                 Button { text: "Видалити"; enabled: !!window.editingEntry; onClicked: window.removeSelected() }
+                                ComboBox {
+                                    id:targetPage;visible:!!window.draft && window.draft.pages.length>1;Layout.fillWidth:true
+                                    textRole:"name";valueRole:"id"
+                                    model:window.revision>=0 && window.draft ? window.draft.pages.filter(p=>p.id!==window.editPageId).map(p=>({id:p.id,name:Pages.name(p)})) : []
+                                }
+                                RowLayout {
+                                    visible:targetPage.visible
+                                    Button {text:"Копіювати →";enabled:!!window.editingEntry;onClicked:window.transferSelected(targetPage.currentValue,true)}
+                                    Button {text:"Перемістити →";enabled:!!window.editingEntry;onClicked:window.transferSelected(targetPage.currentValue,false)}
+                                }
                             }
                         }
                     }
@@ -279,6 +318,7 @@ FloatingWindow {
                     }
                     Repeater {
                         model: [{key:"lengthPercent",label:"Власна довжина, %",min:1,max:100,scale:1,defaultValue:70},
+                                {key:"blockSpacing",label:"Відстань між блоками, px",min:0,max:128,scale:1,defaultValue:48},
                                 {key:"borderWidth",label:"Зовнішня рамка, px",min:0,max:8,scale:1,defaultValue:1},
                                 {key:"autoSeparatorLength",label:"Автолінії: довжина, %",min:1,max:100,scale:1,defaultValue:70},
                                 {key:"autoSeparatorThickness",label:"Автолінії: товщина, px",min:1,max:16,scale:1,defaultValue:1},
@@ -292,7 +332,8 @@ FloatingWindow {
                     }
                     CheckBox { text: "Автоматичні перегородки між блоками"; checked: window.draft ? window.draft.appearance.autoSeparators !== false : true; onToggled: { window.draft.appearance.autoSeparators=checked; window.revision++; } }
                     TextField { Layout.fillWidth: true; placeholderText: "Колір автоліній #rrggbb; порожній = accent"; text: window.draft ? window.draft.appearance.autoSeparatorColor || "" : ""; onTextEdited: { window.draft.appearance.autoSeparatorColor=text; window.revision++; } }
-                    MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
+                    MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; page: window.draftPage; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
+                    RunningSettings { Layout.fillWidth:true;editor:window }
                     Label { text: "Сітка та стиль"; color: window.controller.foreground }
                     Repeater {
                         model: [{key:"columns",label:"Стовпчики",min:1,max:12},{key:"rows",label:"Рядки",min:1,max:40},{key:"iconSize",label:"Розмір іконок",min:16,max:128},{key:"spacing",label:"Відступи",min:0,max:48},{key:"radius",label:"Заокруглення",min:0,max:64}]
@@ -312,14 +353,14 @@ FloatingWindow {
                         Label { text: "Непрозорість"; color: window.controller.foreground; Layout.preferredWidth: 210 }
                         Slider { from: 0.1; to: 1; value: window.draft ? window.draft.appearance.opacity : 0.95; onMoved: { window.draft.appearance.opacity = value; window.draft.appearance.followBarStyle = false; window.revision++; } }
                     }
-                    CheckBox { text: "Кольори активної теми Omarchy"; checked: window.draft ? window.draft.appearance.autoTheme : true; onToggled: window.draft.appearance.autoTheme = checked }
+                    CheckBox { text: "Кольори активної теми Omarchy"; checked: window.draft ? window.draft.appearance.autoTheme : true; onToggled: {window.draft.appearance.autoTheme=checked;window.revision++;} }
                     Repeater {
                         model: [{key:"background",label:"Тло"},{key:"foreground",label:"Текст"},{key:"accent",label:"Акцент"}]
                         delegate: RowLayout {
                             id: formRow2
                             required property var modelData
                             Label { text: formRow2.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
-                            TextField { text: window.draft ? window.draft.appearance[formRow2.modelData.key] : ""; placeholderText: "#rrggbb"; onTextEdited: window.draft.appearance[formRow2.modelData.key] = text }
+                            TextField { text: window.draft ? window.draft.appearance[formRow2.modelData.key] : ""; placeholderText: "#rrggbb"; onTextEdited: {window.draft.appearance[formRow2.modelData.key] = text;window.revision++;} }
                         }
                     }
                 }
@@ -339,7 +380,7 @@ FloatingWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 480
                                 text: window.draft ? window.draft.behavior[formRow3.modelData.key] : ""
-                                onTextEdited: window.draft.behavior[formRow3.modelData.key] = text
+                                onTextEdited: {window.draft.behavior[formRow3.modelData.key] = text;window.revision++;}
                             }
                         }
                     }
@@ -350,20 +391,25 @@ FloatingWindow {
                             id: formRow4
                             required property var modelData
                             Label { text: formRow4.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 250 }
-                            SpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: window.draft.behavior[formRow4.modelData.key] = value }
+                            SpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: {window.draft.behavior[formRow4.modelData.key] = value;window.revision++;} }
                         }
                     }
                     RowLayout {
                         Label { text: "Помилки"; color: window.controller.foreground; Layout.preferredWidth: 250 }
-                        ComboBox { model: ["Компактний індикатор","Повне повідомлення","Тільки журнал"]; currentIndex: window.draft ? Math.max(0,["indicator","full","log"].indexOf(window.draft.behavior.errorMode)) : 0; onActivated: window.draft.behavior.errorMode=["indicator","full","log"][currentIndex] }
+                        ComboBox { model: ["Компактний індикатор","Повне повідомлення","Тільки журнал"]; currentIndex: window.draft ? Math.max(0,["indicator","full","log"].indexOf(window.draft.behavior.errorMode)) : 0; onActivated: {window.draft.behavior.errorMode=["indicator","full","log"][currentIndex];window.revision++;} }
                     }
-                    CheckBox { text: "Зона активації відповідає компактній панелі"; checked: window.draft ? window.draft.behavior.activationFollowsPanel !== false : true; onToggled: window.draft.behavior.activationFollowsPanel=checked }
-                    CheckBox { text: "Автозапуск"; checked: window.draft ? window.draft.behavior.autostart : true; onToggled: window.draft.behavior.autostart = checked }
-                    CheckBox { text: "Блокувати у повноекранному режимі"; checked: window.draft ? window.draft.behavior.blockFullscreen : true; onToggled: window.draft.behavior.blockFullscreen = checked }
+                    RowLayout {
+                        Label {text:"Відкриті програми";color:window.controller.foreground;Layout.preferredWidth:250}
+                        ComboBox {Layout.fillWidth:true;model:["Завжди запускати","Активувати вікно","Активувати; Shift — повторний запуск"];currentIndex:window.draft ? Math.max(0,["always","focus","focus-shift"].indexOf(window.draft.behavior.launchMode||"focus-shift")) : 2;onActivated:{window.draft.behavior.launchMode=["always","focus","focus-shift"][currentIndex];window.revision++;}}
+                    }
+                    CheckBox { text: "Зона активації відповідає компактній панелі"; checked: window.draft ? window.draft.behavior.activationFollowsPanel !== false : true; onToggled: {window.draft.behavior.activationFollowsPanel=checked;window.revision++;} }
+                    CheckBox { text: "Автозапуск"; checked: window.draft ? window.draft.behavior.autostart : true; onToggled: {window.draft.behavior.autostart=checked;window.revision++;} }
+                    CheckBox { text: "Блокувати у повноекранному режимі"; checked: window.draft ? window.draft.behavior.blockFullscreen : true; onToggled: {window.draft.behavior.blockFullscreen=checked;window.revision++;} }
                 }
             }
+            Diagnostics { objectName:"diagnosticsPanel"; controller:window.controller;active:window.visible && tabs.currentIndex===3;dirty:window.dirty }
         }
-        Label { text: window.controller.error || window.controller.saveStatus; visible: text !== ""; color: window.controller.error ? "#ff7777" : window.controller.foreground; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Label { text: window.controller.error || window.controller.saveStatus; visible: text !== ""; color: window.controller.error ? "#ff7777" : window.controller.foreground; textFormat:Text.PlainText;maximumLineCount:2;elide:Text.ElideRight;wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {
             Item { Layout.fillWidth: true }
             Button { text: "Закрити"; onClicked: window.visible = false }

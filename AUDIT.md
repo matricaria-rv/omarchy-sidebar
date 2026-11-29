@@ -93,3 +93,27 @@ Lua o.bind/o.launch_on_start також звірені з /usr/share/omarchy/def
 Транзакцію розширено на встановлений код і запускник, додано явний вибір комбінацій
 без перепризначення чужих. Підсумок 39 Python-тестів і конкретні межі перевірки —
 VALIDATION.md; команди та стан Qt AppId — RETEST.md. Функціонал і дизайн панелі не змінені.
+
+
+## Фінальний аудит v0.5.0 — 2026-11-29
+
+| Область | Реалізація / автоматичний доказ | Що лишається вручну |
+| --- | --- | --- |
+| blockSpacing | shared pixel/extent/gaps, 12 870 geometry cases, input scroll/drop | чотири краї/scale/lengths у compositor |
+| Open windows | native reactive model, cached identities, exact/manual/ambiguity/MRU policy, fake-manager activation | справжні Wayland/XWayland, special workspace/focus/Shift |
+| Text separators | той самий separator, independent color/opacity, bounds/elide/preview | читабельність/tooltip при реальних DPI/gaps |
+| Pages | independent pages/stable IDs, CRUD/transfer, cell selection restore, real key/wheel input | runtime page buttons і focus на layer surfaces |
+| Portable copies | bounds/paths/hashes/CRC/SVG/consent/stage/rollback, missing resources retained | native dialogs, друга машина, реальні key conflicts |
+| Diagnostics | on-demand bounded sanitized report/log, actual test-error clicks | clipboard, live service versions, restart timer |
+| Compatibility | schema1 additive backup, all pages/assets prepare, repeated temp-HOME install | реальне update/login з чинними Z/F10 |
+| Runtime | async long launch, 150-request burst, child reaping, bounded recovery/hidden smoke | long idle та кілька днів використання |
+
+Сторонні системні файли, встановлена копія й користувацькі pins не змінювалися.
+Встановлювач/ownership/ключі не переписані; вузька зміна runtime — незалежне
+планування підтвердженого restart. Нових runtime dependencies немає.
+Виправлені в процесі regression tests: hover preview conflict, configChanged/old
+page index, hidden Dialog wrap loop, довгий Settings error footer і false-positive
+integration status. Точні фінальні результати — VALIDATION.md.
+
+Обсяг v0.5 реалізований; це не гарантія багатоденної стабільності чи декларація
+про проведене живе графічне приймання. V0_5_TESTING.md є сценарієм такого приймання.

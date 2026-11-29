@@ -8,7 +8,8 @@ function next(items, current, dx, dy, columns, rows) {
     for (var i = 0; i < items.length; ++i) {
         var p = items[i];
         if (p.kind === "separator" || p.column >= columns || p.row >= rows) continue;
-        var x = p.column - origin.column, y = p.row - origin.row;
+        var x = (p.visualX===undefined ? p.column : p.visualX) - (origin.visualX===undefined ? origin.column : origin.visualX);
+        var y = (p.visualY===undefined ? p.row : p.visualY) - (origin.visualY===undefined ? origin.row : origin.visualY);
         if (x * dx + y * dy <= 0) continue;
         var cost = Math.abs(dx ? y : x) * 10000 + Math.abs(dx ? x : y);
         if (cost < score) { best = i; score = cost; }
