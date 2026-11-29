@@ -15,7 +15,7 @@ FloatingWindow {
     property string selectedSeparatorId: ""
     property bool placing: false
     property string movingSeparatorId: ""
-    property color separatorForeground: controller.foreground
+    property color separatorForeground: controller.accent
     property string iconRoot: ""
     property var iconTarget: null
     property alias iconPicker: picker
@@ -194,7 +194,7 @@ FloatingWindow {
                                     id: appRow
                                     required property var modelData
                                     width: ListView.view.width; height: 48
-                                    color: rowMouse.containsMouse ? "#334455" : "transparent"
+                                    color: rowMouse.containsMouse ? window.controller.accent : "transparent"
                                     property var payload: ({kind: "desktop", desktopId: modelData.id, name: modelData.name, icon: modelData.icon})
                                     Row { spacing: 10; anchors.verticalCenter: parent.verticalCenter
                                         Image { width: 32; height: 32; source: Quickshell.iconPath(appRow.modelData.icon, "application-x-executable") }
@@ -261,6 +261,39 @@ FloatingWindow {
                 clip: true
                 ColumnLayout {
                     width: window.width - 60
+                    Label { text: "Розташування та довжина"; color: window.controller.foreground }
+                    Repeater {
+                        model: [{key:"side",label:"Сторона",values:["right","left","top","bottom"],labels:["Праворуч","Ліворуч","Зверху","Знизу"]},
+                                {key:"lengthMode",label:"Довжина",values:["full","grid","custom"],labels:["На весь край","За сіткою","Власна"]},
+                                {key:"alignment",label:"Вирівнювання",values:["start","center","end"],labels:["На початку","По центру","У кінці"]}]
+                        delegate: RowLayout {
+                            id: option
+                            required property var modelData
+                            Label { text: option.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
+                            ComboBox {
+                                model: option.modelData.labels
+                                currentIndex: window.revision >= 0 && window.draft ? Math.max(0,option.modelData.values.indexOf(window.draft.appearance[option.modelData.key])) : 0
+                                onActivated: { window.draft.appearance[option.modelData.key]=option.modelData.values[currentIndex]; window.revision++; window.cancelPlacement(); }
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: [{key:"lengthPercent",label:"Власна довжина, %",min:1,max:100,scale:1,defaultValue:70},
+                                {key:"borderWidth",label:"Зовнішня рамка, px",min:0,max:8,scale:1,defaultValue:1},
+                                {key:"autoSeparatorLength",label:"Автолінії: довжина, %",min:1,max:100,scale:1,defaultValue:70},
+                                {key:"autoSeparatorThickness",label:"Автолінії: товщина, px",min:1,max:16,scale:1,defaultValue:1},
+                                {key:"autoSeparatorOpacity",label:"Автолінії: прозорість, %",min:0,max:100,scale:100,defaultValue:0.4}]
+                        delegate: RowLayout {
+                            id: setting
+                            required property var modelData
+                            Label { text: setting.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 260 }
+                            SpinBox { from: setting.modelData.min; to: setting.modelData.max; editable: true; value: window.revision >= 0 && window.draft ? Math.round((window.draft.appearance[setting.modelData.key] === undefined ? setting.modelData.defaultValue : window.draft.appearance[setting.modelData.key])*setting.modelData.scale) : 0; onValueModified: { window.draft.appearance[setting.modelData.key]=value/setting.modelData.scale; window.revision++; } }
+                        }
+                    }
+                    CheckBox { text: "Автоматичні перегородки між блоками"; checked: window.draft ? window.draft.appearance.autoSeparators !== false : true; onToggled: { window.draft.appearance.autoSeparators=checked; window.revision++; } }
+                    TextField { Layout.fillWidth: true; placeholderText: "Колір автоліній #rrggbb; порожній = accent"; text: window.draft ? window.draft.appearance.autoSeparatorColor || "" : ""; onTextEdited: { window.draft.appearance.autoSeparatorColor=text; window.revision++; } }
+                    MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
+                    Label { text: "Сітка та стиль"; color: window.controller.foreground }
                     Repeater {
                         model: [{key:"columns",label:"Стовпчики",min:1,max:12},{key:"rows",label:"Рядки",min:1,max:40},{key:"iconSize",label:"Розмір іконок",min:16,max:128},{key:"spacing",label:"Відступи",min:0,max:48},{key:"radius",label:"Заокруглення",min:0,max:64}]
                         delegate: RowLayout {
@@ -271,7 +304,7 @@ FloatingWindow {
                         }
                     }
                     CheckBox {
-                        text: "Наслідувати оформлення верхньої панелі (alpha, рамка, заокруглення)"
+                        text: "Наслідувати геометрію системної панелі (alpha, заокруглення)"
                         checked: window.revision >= 0 && window.draft ? !!window.draft.appearance.followBarStyle : true
                         onToggled: { window.draft.appearance.followBarStyle = checked; window.revision++; }
                     }
@@ -312,7 +345,7 @@ FloatingWindow {
                     }
                     Label { text: "Формат: SUPER + SHIFT + Z. Конфліктні комбінації відхиляються."; color: window.controller.foreground }
                     Repeater {
-                        model: [{key:"edgeWidth",label:"Ширина зони, px",min:1,max:24},{key:"edgeStart",label:"Початок зони, % висоти",min:0,max:99},{key:"edgeEnd",label:"Кінець зони, % висоти",min:1,max:100},{key:"openDelay",label:"Затримка відкриття, мс",min:0,max:3000},{key:"hideDelay",label:"Затримка приховування, мс",min:0,max:3000},{key:"animationDuration",label:"Анімація, мс",min:0,max:2000}]
+                        model: [{key:"edgeWidth",label:"Ширина зони, px",min:1,max:24},{key:"edgeStart",label:"Початок зони, % краю",min:0,max:99},{key:"edgeEnd",label:"Кінець зони, % краю",min:1,max:100},{key:"openDelay",label:"Затримка відкриття, мс",min:0,max:3000},{key:"hideDelay",label:"Затримка приховування, мс",min:0,max:3000},{key:"animationDuration",label:"Анімація, мс",min:0,max:2000}]
                         delegate: RowLayout {
                             id: formRow4
                             required property var modelData
@@ -320,6 +353,11 @@ FloatingWindow {
                             SpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: window.draft.behavior[formRow4.modelData.key] = value }
                         }
                     }
+                    RowLayout {
+                        Label { text: "Помилки"; color: window.controller.foreground; Layout.preferredWidth: 250 }
+                        ComboBox { model: ["Компактний індикатор","Повне повідомлення","Тільки журнал"]; currentIndex: window.draft ? Math.max(0,["indicator","full","log"].indexOf(window.draft.behavior.errorMode)) : 0; onActivated: window.draft.behavior.errorMode=["indicator","full","log"][currentIndex] }
+                    }
+                    CheckBox { text: "Зона активації відповідає компактній панелі"; checked: window.draft ? window.draft.behavior.activationFollowsPanel !== false : true; onToggled: window.draft.behavior.activationFollowsPanel=checked }
                     CheckBox { text: "Автозапуск"; checked: window.draft ? window.draft.behavior.autostart : true; onToggled: window.draft.behavior.autostart = checked }
                     CheckBox { text: "Блокувати у повноекранному режимі"; checked: window.draft ? window.draft.behavior.blockFullscreen : true; onToggled: window.draft.behavior.blockFullscreen = checked }
                 }

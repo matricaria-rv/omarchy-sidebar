@@ -14,21 +14,24 @@ import tempfile
 import time
 import tomllib
 import traceback
-import threading
 import hashlib
 import uuid
 import math
 from urllib.parse import urlsplit, unquote
 import xml.etree.ElementTree as ET
+import launching
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
 ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
-    'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True},
+    'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
+    'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,
+    'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
     'behavior': {'toggleKey': 'SUPER + ALT + Z', 'settingsKey': 'SUPER + ALT + F10',
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
-    'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True},
+    'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True,
+    'activationFollowsPanel':True,'errorMode':'indicator'},
     'pages': [{'id': 'main', 'items': []}]}
 
 
@@ -47,25 +50,32 @@ def validate(value):
     ranges = {'columns': (1, 12), 'rows': (1, 40), 'iconSize': (16, 128),
               'spacing': (0, 48), 'opacity': (0.1, 1), 'radius': (0, 64),
               'edgeWidth': (1, 24), 'edgeStart': (0, 99), 'edgeEnd': (1, 100),
-              'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000)}
+              'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000),
+              'borderWidth':(0,8),'lengthPercent':(1,100),'autoSeparatorLength':(1,100),
+              'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1)}
     for group in ('appearance', 'behavior'):
         for key, val in result[group].items():
             if key in ranges:
                 low, high = ranges[key]
                 if isinstance(val, bool) or not isinstance(val, (int, float)) or not low <= val <= high:
                     raise ValueError(f'Invalid {key}: {val}')
-                if key != 'opacity' and not isinstance(val, int):
+                if key not in ('opacity','autoSeparatorOpacity') and not isinstance(val, int):
                     raise ValueError(f'{key} must be integer')
     for key in ('background', 'foreground', 'accent'):
         if not isinstance(result['appearance'][key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', result['appearance'][key]):
             raise ValueError(f'Invalid color: {key}')
     b = result['behavior']
+    for group,key,values in (('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
+                             ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log'))):
+        if result[group][key] not in values: raise ValueError('Invalid '+key)
+    color=result['appearance']['autoSeparatorColor']
+    if not isinstance(color,str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}',color)): raise ValueError('Invalid autoSeparatorColor')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('autoTheme', 'followBarStyle'):
+    for key in ('autoTheme', 'followBarStyle','autoSeparators'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
-    for key in ('autostart', 'blockFullscreen'):
+    for key in ('autostart', 'blockFullscreen','activationFollowsPanel'):
         if not isinstance(b[key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('toggleKey', 'settingsKey'):
@@ -322,7 +332,7 @@ def theme():
     except (OSError, ValueError, AttributeError):
         pass
     css_path = CONFIG/'waybar/style.css'
-    if css_path.is_file():
+    if css_path.is_file() and not shell and not user_shell and not (CONFIG/'omarchy/shell.json').is_file():
         content = read_css(css_path)
         variables = dict(re.findall(r'@define-color\s+([\w-]+)\s+([^;]+);', content))
         content = re.sub(r'@define-color\s+[\w-]+\s+[^;]+;', '', content)
@@ -780,14 +790,7 @@ def launch_command(command):
     if not isinstance(command, str) or not command.strip() or '\0' in command:
         raise ValueError('Invalid custom command')
     raw = ['/bin/sh', '-c', command]
-    wrapped = application_command(raw)
-    if wrapped != raw:
-        result = subprocess.run(wrapped, capture_output=True, text=True, timeout=10, start_new_session=True)
-        if result.returncode: raise RuntimeError(result.stderr.strip() or 'Application scope launch failed')
-    else:
-        child = subprocess.Popen(raw, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL, start_new_session=True)
-        threading.Thread(target=child.wait, daemon=True).start()
+    return launching.spawn(application_command(raw),'Команда',str(ROOT))
 
 
 def launch_desktop(desktop_id):
@@ -799,10 +802,8 @@ def launch_desktop(desktop_id):
         for path in sorted(applications.rglob('*.desktop')):
             identifier = str(path.relative_to(applications)).replace('/', '-')
             if identifier == desktop_id or identifier.removesuffix('.desktop') == desktop_id:
-                result = subprocess.run(application_command(['gio', 'launch', str(path)]), capture_output=True, text=True, timeout=10, start_new_session=True)
-                if result.returncode:
-                    raise RuntimeError(result.stderr.strip() or 'Application launch failed')
-                return
+                if not os.access(path,os.R_OK): raise ValueError('Немає дозволу на читання Desktop Entry: '+str(path))
+                return launching.spawn(application_command(['gio','launch',str(path)]),desktop_id,str(ROOT))
     raise ValueError('Desktop entry no longer exists: ' + desktop_id)
 
 
@@ -810,10 +811,7 @@ def launch_folder(value):
     path = local_path(value)
     if not path.is_dir() or not os.access(path, os.R_OK | os.X_OK):
         raise ValueError('Папка недоступна або немає дозволу на читання: '+str(path))
-    result = subprocess.run(application_command(['gio', 'open', path.as_uri()]),
-                            capture_output=True, text=True, timeout=10, start_new_session=True)
-    if result.returncode:
-        raise RuntimeError('Не вдалося відкрити папку: '+(result.stderr.strip() or str(path)))
+    return launching.spawn(application_command(['gio','open',path.as_uri()]),'Папка '+str(path),str(ROOT))
 
 
 def write_changed(path, content):
@@ -830,11 +828,12 @@ def write_config(config):
 def handle(request):
     if not isinstance(request, dict) or request.get('action') not in ('load', 'save', 'launch'):
         raise ValueError('Unknown backend action')
+    launch_id=None
     if request['action'] == 'launch':
         item = request['config']
-        if item.get('kind', 'desktop') == 'command': launch_command(item['command'])
-        elif item.get('kind') == 'folder': launch_folder(item['path'])
-        elif item.get('kind', 'desktop') == 'desktop': launch_desktop(item['desktopId'])
+        if item.get('kind', 'desktop') == 'command': launch_id=launch_command(item['command'])
+        elif item.get('kind') == 'folder': launch_id=launch_folder(item['path'])
+        elif item.get('kind', 'desktop') == 'desktop': launch_id=launch_desktop(item['desktopId'])
         else: raise ValueError('Декоративний елемент не можна запустити.')
     if request['action'] == 'save':
         config = prepare_icons(validate(request['config']))
@@ -845,7 +844,8 @@ def handle(request):
             integrate(config, persist=True)
         else:
             write_config(config)
-    return {'config': load(), 'theme': theme(), 'action': request['action'], 'iconRoot': ROOT.as_uri()+'/'}
+    return {'config': load(), 'theme': theme(), 'action': request['action'], 'iconRoot': ROOT.as_uri()+'/',
+            'launchId':launch_id,'events':launching.drain(str(ROOT))}
 
 
 def doctor():

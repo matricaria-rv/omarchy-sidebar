@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "Navigation.js" as Navigation
+import "GridLayout.js" as GridLayout
 
 ShellRoot {
     id: app
@@ -19,17 +20,25 @@ ShellRoot {
     property int selected: -1
     property string iconRoot: ""
     property string lastLaunchMode: "hidden"
+    property alias errors: errorState
+    ErrorStore { id: errorState }
+    onErrorChanged: { if (error) errorState.add(error); }
+    function reportError(message) { if (error === message) errorState.add(message); else error = message; }
+    function clearErrors() { errorState.clear(); error = ""; }
     readonly property var appearance: config ? config.appearance : ({})
     readonly property var behavior: config ? config.behavior : ({})
     readonly property var items: config ? config.pages[0].items : []
     readonly property var separators: config ? (config.pages[0].separators || []) : []
+    readonly property bool sideways: GridLayout.horizontal(appearance.side || "right")
+    readonly property var viewSize: GridLayout.dimensions(appearance.columns || 3,appearance.rows || 12,sideways)
+    readonly property var visualItems: GridLayout.items(items,appearance.columns || 3,sideways,appearance.rows || 12)
     readonly property color background: appearance.autoTheme ? theme.background : (appearance.background || "#1a1b26")
     readonly property color foreground: appearance.autoTheme ? theme.foreground : (appearance.foreground || "#c0caf5")
-    readonly property color separatorForeground: theme.foreground || foreground
+    readonly property color separatorForeground: theme.accent || accent
     readonly property real surfaceOpacity: appearance.followBarStyle ? (theme.opacity === undefined ? 1 : theme.opacity) : (appearance.opacity || 0.95)
     readonly property real surfaceRadius: appearance.followBarStyle ? (theme.radius || 0) : (appearance.radius || 0)
-    readonly property int surfaceBorderWidth: appearance.followBarStyle ? (theme.borderWidth || 0) : 1
-    readonly property color surfaceBorderColor: appearance.followBarStyle ? (theme.borderColor || foreground) : accent
+    readonly property int surfaceBorderWidth: appearance.borderWidth === undefined ? 1 : appearance.borderWidth
+    readonly property color surfaceBorderColor: foreground
     readonly property color accent: appearance.autoTheme ? theme.accent : (appearance.accent || "#7aa2f7")
     function request(action, value) { return backend.send(action, value); }
     function save(value) { saveStatus = "Збереження…"; request("save", value); }
@@ -41,7 +50,7 @@ ShellRoot {
         const monitor = Hyprland.focusedMonitor;
         if (behavior.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen) return;
         activeScreen = monitor ? monitor.name : Quickshell.screens[0].name;
-        selected = Navigation.next(items, -1, 1, 0, appearance.columns, appearance.rows);
+        selected = Navigation.next(visualItems, -1, 1, 0, viewSize.columns, viewSize.rows);
         mode = "keyboard";
     }
     function launch(index) {
@@ -49,7 +58,7 @@ ShellRoot {
         if (!item || item.kind === "separator") return;
         if (item.kind === "desktop") {
             const entry = DesktopEntries.byId(item.desktopId);
-            if (!entry) { error = "Програму видалено: " + item.name; return; }
+            if (!entry) { reportError("Програму видалено: " + item.name); return; }
         }
         lastLaunchMode = mode;
         request("launch", item);
@@ -59,20 +68,18 @@ ShellRoot {
         id: backend
         onStarted: console.info("sidebar backend connection started")
         onFinished: (code, status) => { app.close(); }
-        onFault: message => { app.backendFault = true; app.error = message; app.saveStatus = ""; }
+        onFault: message => { app.backendFault = true; app.reportError(message); app.saveStatus = ""; }
         onResponse: result => {
+            errorState.consumeEvents(result);
             if (result.error) {
-                app.backendFault = false; app.error = result.error; app.saveStatus = "";
-                if (result.action === "launch" && app.mode === "hidden" && !settingsWindow.visible)
-                    app.mode = app.lastLaunchMode;
+                app.backendFault = false; app.reportError(result.error); app.saveStatus = "";
             }
             else {
                 if (JSON.stringify(app.config) !== JSON.stringify(result.config)) app.config = result.config;
                 app.theme = result.theme;
                 app.iconRoot = result.iconRoot || "";
-                if (result.action !== "load" || app.backendFault) app.error = "";
                 app.backendFault = false;
-                if (result.action === "save") { settingsWindow.acceptSaved(result.config); app.saveStatus = "Збережено."; }
+                if (result.action === "save") { settingsWindow.acceptSaved(result.config); app.saveStatus = "Збережено."; app.error = ""; }
             }
         }
     }
@@ -84,7 +91,7 @@ ShellRoot {
         function hide(): void { console.info("ipc received action=hide"); app.close(); }
         function status(): string {
             console.info("ipc received action=status");
-            return JSON.stringify({mode: app.mode, selected: app.selected, error: app.error, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.3.1"});
+            return JSON.stringify({mode: app.mode, selected: app.selected, error: errorState.latest || app.error, errorCount: errorState.count, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, version: "0.4.0"});
         }
     }
     Connections {

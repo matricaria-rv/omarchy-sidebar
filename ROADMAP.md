@@ -1,6 +1,10 @@
-# Подальший розвиток після v0.3.1
+# Подальший розвиток після v0.4.0
 
 ## Обов’язкове ручне приймання
+
+- Виконати V0_4_TESTING.md: чотири краї, system bar exclusive zones, compact lengths,
+  блоки/неповний блок, редагування, запуск поза сервісом, помилки та нова палітра.
+  Реальна сесія Hyprland для v0.4.0 ще не перевірена.
 
 - Виконати V0_3_1_TESTING.md: Icon Picker, SplitView, placement/move/context delete,
   autoColor, live scale/scroll. Qt offscreen input перевірено автоматично.
@@ -24,6 +28,10 @@
 - PKGBUILD після графічного приймання.
 
 ## Виконано
+
+- v0.4.0: async launch/reaping, компактна черга помилок, native палітра, чотири краї,
+  блокова проєкція/inverse, орієнтований редактор, авто-перегородки й режими довжини.
+  Автоматичні/offscreen перевірки виконані; compositor-приймання відкрите.
 
 - v0.3.1: Icon Picker, ліві властивості, placement/move preview, ID, видалення та autoColor.
 

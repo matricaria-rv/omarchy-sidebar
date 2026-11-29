@@ -5,9 +5,11 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0,str(Path(__file__).parents[1]/'scripts'))
 spec = importlib.util.spec_from_file_location('backend', Path(__file__).parents[1] / 'scripts/backend.py')
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
@@ -99,10 +101,10 @@ class BackendTests(unittest.TestCase):
         nested.mkdir(parents=True)
         desktop = nested / 'example.desktop'
         desktop.write_text('[Desktop Entry]\nName=Example\nExec=true\nType=Application\n')
-        with patch.dict(os.environ, XDG_DATA_HOME=str(data), XDG_DATA_DIRS='/nonexistent'), patch.object(b.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
+        with patch.dict(os.environ, XDG_DATA_HOME=str(data), XDG_DATA_DIRS='/nonexistent'), patch.object(b.launching, 'spawn', return_value='job') as run:
             b.launch_desktop('nested-example')
             self.assertEqual(run.call_args.args[0], ['gio', 'launch', str(desktop)])
-            self.assertTrue(run.call_args.kwargs['start_new_session'])
+            self.assertEqual(run.call_args.args[2],str(b.ROOT))
             with self.assertRaises(ValueError): b.launch_desktop('../missing')
 
     def test_install_uninstall_isolated_home(self):

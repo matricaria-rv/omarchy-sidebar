@@ -1,5 +1,110 @@
 # Перевірки Omarchy Sidebar
 
+## v0.4.0 — 2026-11-29
+
+### Межі перевірки
+
+Реальна Omarchy/Hyprland сесія з цього sandbox недоступна. Не виконувались живі
+Layer Shell placement/focus, monitor scale, reserved bar geometry, UWSM/GIO GUI
+запуски чи фізичні Z/F10. Нижче — виконані автоматичні тести й **Qt offscreen**,
+а не підтвердження реального графічного приймання. Користувацький JSON, активна
+інсталяція, Hyprland конфігурація та systemd service не змінювалися.
+
+Локально прочитано native Omarchy Shell Bar.qml/Color.qml/Style.qml, shell.json,
+активні colors.toml/shell.toml. Підтверджено файли native bar, а не припущення про
+Waybar. Поточні значення кольорів не вшиті в код. Свіжі PopupWindow/PopupAnchor,
+ExclusionMode та systemd-run API звірені з primary docs і встановленими qmltypes.
+
+### Виконані перевірки
+
+- `scripts/check.sh`: **111 Python tests**, **17 navigation assertions**, **63 960**
+  reversible layout cells (N1–12, rows1–40), sparse/padding, separators, gaps,
+  navigation й length/alignment. bash syntax, py_compile та строгий qmllint пройшли.
+  У qmllint лише дозволений Info про динамічний PanelWindow backend.
+- Сім нових Python-регресій: реальний процес10.3 s повертає ack <1s і не блокує load;
+  жодної timeout-помилки після завершення; detached child завершує роботу після
+  виходу backend-процесу; PermissionError/missing launcher; stderr+exit7; invalid
+  shell command127 через async events; legacy migration без load-write та з backup
+  перед save; native colors/shell проти stale CSS, refresh accent; validation нових полів.
+  Це тести процесів stdlib/тимчасового HOME, не реальних GUI apps/UWSM.
+- Існуючі installer rollback/idempotence, Lua ownership із мінливими callback IDs,
+  F10 та systemd-wrapper тести лишилися й пройшли; installer не переписувався.
+- `scripts/smoke-settings.sh`: production Settings/ItemEditor save draft,
+  placement/cancel/move/delete stable IDs, color та icon assets — SETTINGS_SMOKE_OK.
+- `scripts/smoke-settings.sh editor-input-smoke`: справжні QtTest mouse/key/wheel
+  події; gap placement/context delete/move, cancel, scroll/resize, горизонтальний
+  cell hit інвертується до canonical row3/column1; folder add, block gap position4,
+  four-side draft toggles не змінюють items. Колесо прокручує contentX.
+  EDITOR_INPUT_SMOKE_OK.
+- `scripts/smoke-settings.sh icon-picker-smoke`: пошук/category/doubleclick/apply,
+  1000 streamed synthetic icons, обмежені delegates, original draft refs —
+  ICON_PICKER_SMOKE_OK. Каталог системних іконок додатково покритий Python-тестами.
+- `scripts/smoke-settings.sh errors-smoke`: actual hover → PopupWindow visible,
+  size caps, dedup, repeat count, 50-message cap, load events не стирають список,
+  ПКМ clear, log/full modes. ERRORS_SMOKE_OK. Позицію popup на справжньому
+  multi-monitor/fractional-scale Wayland desktop це не підтверджує.
+- `scripts/smoke-backend.sh`: BACKEND_SMOKE_OK для repository-with-spaces та
+  installed paths, production Python bridge/load/save/import assets.
+- `scripts/smoke-session.sh`: SESSION_RECOVERY_OK, SESSION_CIRCUIT_OK і
+  SESSION_HIDDEN_ALIVE_OK; finite retry/watchdog без replay збережено.
+- `git diff --check`: без помилок whitespace.
+
+Offscreen може друкувати IPC socket unavailable, unsupported window masks і missing
+host icons. Session smoke навмисно вбиває/завішує backend для recovery/circuit tests.
+У нових input/errors/picker сценаріях немає Binding loop/ReferenceError/TypeError/
+Unable to assign. Ці diagnostics не видаються за успішну перевірку live IPC/masks.
+
+### Відомі обмеження й наступний крок
+
+- Успішний wrapper ack не гарантує майбутнього стану програми. Якщо backend вже
+  завершився, пізній exit status не буде в його UI; використовуйте UWSM/systemd journal.
+- Сторонній uwsm-app має власний IPC timeout. Sidebar більше не ставить10s timeout,
+  але не приховує підтверджену помилку самого UWSM.
+- Stderr detached-процесу йде в anonymous file, не app-owned PIPE; це забезпечує
+  незалежність від backend, але verbose довготривалий процес може збільшувати spool
+  до свого завершення. Для журналювання таких команд краще окремий user unit.
+- Активна UI-черга не зберігається між перезапусками; постійний runtime.log збережений.
+- Native exclusive zones потрібні від системної панелі; її нерезервовані межі
+  неможливо автоматично вгадати. CSS fallback лишається обмеженим простим GTK CSS.
+- Реальне приймання всіх чотирьох країв, lengths, blocks/separators, theme refresh,
+  launches/errors і regression runtime: [V0_4_TESTING.md](V0_4_TESTING.md).
+
+
+### Файли релізу v0.4.0
+
+- `AGENTS.md`
+- `ARCHITECTURE.md`
+- `CHANGELOG.md`
+- `PROJECT_SPEC.md`
+- `README.md`
+- `ROADMAP.md`
+- `V0_4_TESTING.md`
+- `VALIDATION.md`
+- `VERSION`
+- `qml/ErrorIndicator.qml`
+- `qml/ErrorStore.qml`
+- `qml/GridEditor.qml`
+- `qml/GridLayout.js`
+- `qml/GridWheelHandler.qml`
+- `qml/MiniGridPreview.qml`
+- `qml/SeparatorLine.qml`
+- `qml/Settings.qml`
+- `qml/Sidebar.qml`
+- `qml/shell.qml`
+- `scripts/backend.py`
+- `scripts/check.sh`
+- `scripts/launching.py`
+- `scripts/runtime.py`
+- `scripts/smoke-backend.sh`
+- `scripts/smoke-settings.sh`
+- `tests/editor-input-smoke.qml`
+- `tests/errors-smoke.qml`
+- `tests/layout.cjs`
+- `tests/settings-smoke.qml`
+- `tests/test_backend.py`
+- `tests/test_v03.py`
+- `tests/test_v04.py`
+
 ## v0.3.1 — редактор, Icon Picker та кольори (2026-11-28)
 
 Користувач реально перевірив v0.3.0 та повідомив про недоліки. У цій сесії

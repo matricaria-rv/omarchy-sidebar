@@ -73,7 +73,7 @@ class V03Tests(unittest.TestCase):
         path.mkdir()
         for value in (str(path), path.as_uri()):
             with self.subTest(value=value), patch.dict(os.environ, OMARCHY_SIDEBAR_SERVICE='0'), \
-                    patch.object(b.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
+                    patch.object(b.launching, 'spawn', return_value='job') as run:
                 b.handle(dict(action='launch', config=self.folder(value)))
                 self.assertEqual(run.call_args.args[0], ['gio', 'open', path.as_uri()])
                 self.assertNotIn('shell', run.call_args.kwargs)
@@ -81,7 +81,7 @@ class V03Tests(unittest.TestCase):
     def test_folder_service_launch_uses_existing_application_scope(self):
         path = Path(self.temp.name)
         with patch.dict(os.environ, OMARCHY_SIDEBAR_SERVICE='1'), patch.object(b.shutil, 'which', return_value='/usr/bin/uwsm-app'), \
-                patch.object(b.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, '', '')) as run:
+                patch.object(b.launching, 'spawn', return_value='job') as run:
             b.launch_folder(str(path))
         self.assertEqual(run.call_args.args[0], ['uwsm-app', '--', 'gio', 'open', path.as_uri()])
 
@@ -89,8 +89,8 @@ class V03Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Папка недоступна'): b.launch_folder(self.temp.name+'/missing')
         with patch.object(b.os, 'access', return_value=False), self.assertRaisesRegex(ValueError, 'дозволу'):
             b.launch_folder(self.temp.name)
-        with patch.object(b.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, '', 'No default manager')), \
-                self.assertRaisesRegex(RuntimeError, 'Не вдалося відкрити папку'):
+        with patch.object(b.launching, 'spawn', side_effect=OSError('launcher unavailable')), \
+                self.assertRaisesRegex(OSError, 'launcher unavailable'):
             b.launch_folder(self.temp.name)
 
     def test_remote_relative_and_nul_folder_paths_are_rejected(self):

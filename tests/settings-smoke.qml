@@ -9,7 +9,7 @@ ShellRoot {
         property var config: ({version:1,appearance:{columns:3,rows:12,iconSize:48,spacing:12,opacity:0.95,radius:16,autoTheme:true,background:"#1a1b26",foreground:"#c0caf5",accent:"#7aa2f7"},behavior:{toggleKey:"SUPER + Z",settingsKey:"SUPER + SHIFT + Z",edgeWidth:2,edgeStart:0,edgeEnd:100,openDelay:150,hideDelay:300,animationDuration:180,autostart:true,blockFullscreen:true},pages:[{id:"main",items:[]}]})
         property color background: "#1a1b26"
         property color foreground: "#c0caf5"
-        property color themeForeground: "#aabbcc"
+        property color themeAccent: "#aabbcc"
         property color accent: "#7aa2f7"
         property string error: ""
         property string saveStatus: ""
@@ -17,7 +17,7 @@ ShellRoot {
         function close() { closeCount++; }
         function save(value) {}
     }
-    Settings { id: settings; controller: fakeController; separatorForeground: fakeController.themeForeground }
+    Settings { id: settings; controller: fakeController; separatorForeground: fakeController.themeAccent }
     SeparatorLine { id: line; entry: settings.separators[0] || ({}); areaWidth: 300; pitch: 60; gap: 12; themeColor: settings.separatorForeground; revision: settings.revision }
     AppIcon { id: pngPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_PNG")}); width: 48; height: 48 }
     AppIcon { id: jpgPreview; entry: ({kind:"folder",customIcon:Quickshell.env("SIDEBAR_SMOKE_JPG")}); width: 48; height: 48 }
@@ -91,7 +91,7 @@ ShellRoot {
             editor.update("opacity", 0.25);
             if (line.color.toString() !== "#112233" || line.opacity !== 0.25) throw new Error("manual color/opacity failed");
             editor.update("autoColor", true);
-            fakeController.themeForeground = "#abcdef";
+            fakeController.themeAccent = "#abcdef";
             if (line.color.toString() !== "#abcdef" || settings.separatorById(firstId).color !== "#112233") throw new Error("theme color did not update or manual color lost");
             editor.update("autoColor", false);
             if (line.color.toString() !== "#112233") throw new Error("manual color not restored");

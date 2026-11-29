@@ -1,4 +1,4 @@
-# Архітектура v0.3.1
+# Архітектура v0.4.0
 
 ## Процеси та життєвий цикл
 
@@ -83,7 +83,7 @@ XDG_CONFIG_HOME/omarchy/current/theme; palette — colors.toml, bar roles — sh
 Локально верхня панель — omarchy-shell, без Waybar CSS; її повна поверхня плоска,
 без бордера/radius, alpha з bar.background-alpha.
 
-Якщо є XDG_CONFIG_HOME/waybar/style.css, обмежений парсер розгортає локальні @import
+За відсутності native shell configuration і за наявності XDG_CONFIG_HOME/waybar/style.css обмежений парсер розгортає локальні @import
 (до 8 файлів, кожен до 1 MiB), @define-color й основні властивості */window#waybar.
 Підтримує #rrggbb, rgb/rgba, transparent; не емулює GTK CSS gradients/calc/alpha().
 Цикли імпорту й невірні значення не повинні ламати завантаження конфігурації.
@@ -96,7 +96,7 @@ appearance.followBarStyle (новий bool, true за замовчуванням
 
 ## Дані та встановлення
 
-Версія 0.3.1, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
+Версія 0.4.0, схема JSON **version:1**. Формат pages=[{id:main,items:[...]} збережено;
 координати row/column не залежать від індексу, зменшення меж не видаляє записи.
 Валідація, mkstemp+fsync+replace і backup залишаються; кількох зовнішніх редакторів
 не серіалізуємо (last writer wins).
@@ -237,10 +237,10 @@ migrate_separators додає відсутні UUID5 з індексу/стар�
 наявністю ручного color. load мігрує лише пам’ять; save записує нові поля. Порожній
 список не додається. Дубль/невалідний явний ID відхиляється.
 
-autoColor не стирає color. SeparatorLine використовує ефективний theme.foreground
+autoColor не стирає color. SeparatorLine використовує ефективний theme.accent
 (separatorForeground у shell), незалежно від manual foreground Sidebar. Один
 компонент малює grid/runtime/preview; opacity застосовується один раз. При першому
-переході до manual порожній color ініціалізується foreground; явний manual вимагає #rrggbb.
+переході до manual порожній color ініціалізується accent; явний manual вимагає #rrggbb.
 
 IconPicker належить Settings і повертає рядок chosen(value). Власник зберігає
 iconTarget — справжній об’єкт чернетки. Signal(var target) навмисно не використано:
@@ -265,3 +265,69 @@ Malformed metadata пропускається; дерева без index не о
 Джерела API: [Icon Theme Specification](https://specifications.freedesktop.org/icon-theme/latest/),
 [SplitView](https://doc.qt.io/qt-6/qml-qtquick-controls-splitview.html),
 [GridView](https://doc.qt.io/qt-6/qml-qtquick-gridview.html).
+
+## v0.4.0: запуск, повідомлення та орієнтації
+
+`launching.py` відокремлює прийняття запуску від його результату. Popen створюється
+з DEVNULL stdin/stdout, незалежною POSIX session і anonymous-file stderr; request
+одразу повертає UUID launchId. Daemon watcher викликає wait без timeout, читає до
+8 KiB stderr, журналює code/PID/ID і ставить ненульові результати в lock-protected
+чергу (до128). Наступна відповідь backend віддає events один раз. Незавершені
+launch requests ніколи не replay при backend recovery. Відсутній запускник/permission
+помилка повертається звичайним error response. GIO обробляє Desktop Entry field codes,
+Terminal і D-Bus; application_command зберігає UWSM або systemd-run user unit.
+Нова POSIX session сама не виходить із systemd cgroup — тому wrappers необхідні.
+
+Backend не тримає app-owned PIPE: закриття backend не спричинить SIGPIPE у програми.
+Зворотний бік — stderr spool може рости до завершення запускника; читаються лише
+перші8 KiB. Довготривалі дуже балакучі custom commands краще запускати через
+власний systemd unit/журнал. Якщо backend завершується раніше програми, пізній exit
+status уже не надходить у його чергу; UWSM/systemd journal лишається джерелом
+подальшої діагностики. Прийнятий wrapper не доводить здоров’я downstream програми.
+Сама UWSM може повернути свою підтверджену IPC-помилку; її ненульовий код не ігнорується.
+
+`ErrorStore.qml` тримає до50 унікальних активних повідомлень, повтори рахуються.
+Події backend і локальні QML errors потрапляють сюди, але load/save не очищають список.
+Очистка/перезапуск скидають UI-стан, не runtime.log. `ErrorIndicator.qml` реалізує
+20px badge, перегортання та PopupWindow з `PopupAdjustment.All`, wrapAnywhere і
+обмеженням розмірів поточним screen. Popup не бере keyboard focus; hover утримує
+mouse-mode Sidebar відкритим, 120ms grace дозволяє перейти до деталей. Повний режим
+показує це саме вікно на відкритій панелі; log mode ховає badge.
+
+`GridLayout.js` — незалежні чисті функції, тестовані Node vm після видалення pragma.
+project/unproject/dimensions/items переносять квадратні блоки N×N. Порядок масиву
+items не змінюється: Navigation повертає ті самі canonical item indices за
+проєктованими координатами. Поза налаштованою сіткою pins приховані, але не видалені.
+GridEditor спочатку інвертує hit/drop coordinates, далі використовує старі put/move.
+Revision читається у bindings розмірів/орієнтації, бо draft є JS-object.
+`GridWheelHandler.qml` переводить звичайне колесо/trackpad у contentX для top/bottom;
+vertical ScrollView лишається стандартним. `MiniGridPreview.qml` показує блоки й pins.
+
+separator/gaps/automatic обчислюють geometry у тих самих projected координатах.
+Канонічна position=N*k на внутрішній межі створює одну вертикальну лінію;
+решта переноситься горизонтально всередині блоку. Автоматичні межі — похідні об’єкти
+тільки для Repeater, виключені за наявності власної лінії на тій самій межі.
+SeparatorLine спільний для runtime/editor/preview і використовує theme.accent.
+
+PanelWindow має Normal + zone0 і динамічні anchors: дві вздовж краю, одну поперек.
+Compositor визначає доступну геометрію з exclusive zones системних панелей.
+Внутрішня surface займає full/grid/custom довжину, вирівнюється вздовж host і
+анімується назовні по поперечній осі. Input Region покриває surface у відкритому
+стані та лише edge strip у прихованому, compact порожні ділянки не блокують вікна.
+Доступну довжину обчислено з фактичного width/height host після compositor arrangement,
+не з припущення про висоту верхнього bar. Локальні відступи включають borderWidth;
+окрема незмінна смуга для errors не змінює положення pins під час появи помилки.
+
+Native style перевірено за `/usr/share/omarchy/shell/plugins/bar/Bar.qml`,
+`Commons/Color.qml`, `Style.qml`, user shell.json і current theme colors/shell.toml.
+Це аналіз файлів, не доказ доступу до процесу живої панелі з sandbox.
+Native shell configuration виключає застарілий Waybar CSS fallback. Palette reload
+що2 s читає background/foreground/accent заново; ручні кольори Sidebar незалежні.
+Наслідування геометрії керує alpha/radius, товщина foreground-рамки окрема.
+
+Перевірені API: [PopupWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/PopupWindow/),
+[PopupAnchor](https://quickshell.org/docs/v0.3.0/types/Quickshell/PopupAnchor/),
+[ExclusionMode](https://quickshell.org/docs/v0.3.0/types/Quickshell/ExclusionMode/),
+[systemd-run](https://www.freedesktop.org/software/systemd/man/latest/systemd-run.html).
+Міграція лише додає optional defaults у validate/load; write_changed створює backup
+перед першим записом. Schema лишається1. Інтеграція Hyprland і service lifecycle збережені.

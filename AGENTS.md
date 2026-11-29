@@ -2,7 +2,7 @@
 
 ## Контекст
 
-Це Omarchy Sidebar v0.3.1: незалежний Quickshell/QML launcher для Hyprland.
+Це Omarchy Sidebar v0.4.0: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
 VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST описують історію v0.1. Основна документація українською, код та файли англійською.
 Нові сценарії папок/іконок/перегородок — V0_3_TESTING.md.
@@ -87,3 +87,19 @@ IPC settings має підтверджувати показ і фокус точ
 відкриту чернетку. Успішний dispatch без перевірки activewindow не є доказом фокусу.
 Тема поточного Omarchy розташована в XDG_STATE_HOME/omarchy/current/theme;
 підтримувати legacy config path та наявний Waybar CSS, без редагування їхніх файлів.
+
+## Інваріанти v0.4.0
+
+- Канонічні row/column завжди вертикальні; GridLayout.js є єдиною проєкцією,
+  inverse потрібен для редактора. Не транспонувати JSON і не ущільнювати padding.
+- Авто-перегородки — похідний UI-стан, не JSON. Власні межові лінії прибирають
+  відповідну автоматичну. Автоматичний колір — theme.accent, manual color зберігати.
+- Native shell theme має пріоритет над застарілим Waybar CSS. Рамка foreground,
+  товщина окрема (типово 1 px). Не hardcode кольори активної теми чи висоту bar.
+- launch ack означає прийнятий процес, не гарантований успіх програми. launching.py
+  не чекає в backend request, reaps у thread без timeout, не replay launch.
+  Не прив’язувати stderr програми до PIPE, що зламається після зупинки backend.
+- Активні помилки ErrorStore не очищати звичайним load/save. Dedup/cap/clear
+  не видаляють журнал. ErrorIndicator не займає клітинок і не перекриває їх.
+- Після змін запуску перевіряти test_v04; після QML — також errors-smoke.
+  V0_4_TESTING.md відрізняє offscreen від живого Layer Shell приймання.

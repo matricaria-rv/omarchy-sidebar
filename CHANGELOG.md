@@ -1,5 +1,27 @@
 # Історія змін
 
+## 0.4.0 — 2026-11-29 (підготовлено, очікує реального приймання Hyprland)
+
+- Асинхронний запуск Desktop Entry/GIO, папок і команд: негайний launchId,
+  незалежна session, watcher/reaping без timeout, stderr і exit status у журналі.
+  UWSM/systemd ізоляцію збережено, підтверджені помилки повертаються через events.
+- Компактний індикатор із hover-вікном, перегортанням, clear, dedup і лімітом50;
+  режими indicator/full/log. Config poll не очищає повідомлення, pins не зсуваються.
+- Native Omarchy Shell style має пріоритет над stale Waybar CSS: background,
+  foreground-рамка (типово1px, регульована), accent hover/keyboard/auto lines/errors.
+  Геометрія alpha/radius наслідується окремо, ручний режим і кольорові іконки збережені.
+- Чотири краї, відповідні animation/input masks, full/grid/custom довжина й alignment,
+  компактна activation zone з можливістю незалежного налаштування. Normal/zone0 лишилися.
+- Чистий модуль блокової проєкції/inverse: квадратні блоки без повороту/дзеркала,
+  padding неповного блоку, орієнтовані editor/navigation/wheel і mini preview.
+- Користувацькі лінії переносяться з блоком; межові стають вертикальними.
+  Похідні автоматичні межі налаштовуються/вимикаються, без дублювання й запису в JSON.
+  Placement/move preview, stable IDs і видалення збережені.
+- Адитивна schema1 міграція з backup перед записом. Pins/assets/координати/клавіші,
+  робочі hl.bind, інсталятор і background runtime збережені.
+- Додано Python/Node/offscreen регресії та V0_4_TESTING.md. Живі Layer Shell,
+  UWSM/GIO, multi-monitor, scale й фізичні Z/F10 у цій сесії не тестувалися.
+
 ## 0.3.1 — 2026-11-28
 
 - Спільне вікно Icon Picker: XDG/legacy roots, Inherits/hicolor, інші встановлені

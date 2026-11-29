@@ -88,10 +88,34 @@ ShellRoot {
                 test.check(test.canvas.previewVisible && test.canvas.hoverGap===7,"scroll/size gap hover failed");
                 test.check(settings.separatorById(test.createdId).position===1,"move changed JSON before confirmation");
                 test.click(7);
-            } else {
+            } else if (test.stage === 11) {
                 const entry=settings.separatorById(test.createdId);
                 test.check(entry.position===7 && entry.length===45 && entry.offset===4,"move lost style or identity");
                 test.check(JSON.stringify(settings.draft.pages[0].items)===test.coordinates,"move changed icon coordinates");
+                settings.draft.appearance.side="top"; settings.revision++;
+            } else if (test.stage === 12) {
+                test.check(test.canvas.sideways && test.canvas.columns===12 && test.canvas.rows===3,"horizontal block geometry failed");
+                const view=test.canvas.scroll.contentItem as Flickable; view.contentY=0; view.contentX=3*test.canvas.pitch;
+                const point=test.canvas.contentSurface.mapToItem(test.canvas,4*test.canvas.pitch+20,20);
+                driver.mouseClick(test.canvas,point.x,point.y,Qt.LeftButton,Qt.NoModifier,1);
+            } else if (test.stage === 13) {
+                test.check(settings.cell===10,"horizontal click did not invert to canonical cell");
+                settings.put(settings.cell,{kind:"folder",name:"horizontal",path:"/tmp"},-1);
+                test.check(settings.itemAt(10).row===3 && settings.itemAt(10).column===1,"horizontal add rewrote base coordinates");
+                test.coordinates=JSON.stringify(settings.draft.pages[0].items);
+                settings.addSeparator();
+                const point=test.canvas.contentSurface.mapToItem(test.canvas,3*test.canvas.pitch+30,test.canvas.pitch-test.canvas.gapSize/2);
+                driver.mouseMove(test.canvas,point.x,point.y,1);
+                driver.mouseClick(test.canvas,point.x,point.y,Qt.LeftButton,Qt.NoModifier,1);
+            } else if (test.stage === 14) {
+                test.check(settings.editingEntry.position===4,"horizontal separator placement did not map its block");
+                const view=test.canvas.scroll.contentItem as Flickable; view.contentX=0;
+                driver.mouseWheel(test.canvas,100,40,0,-120,Qt.NoButton,Qt.NoModifier,1);
+            } else if (test.stage === 15) {
+                const view=test.canvas.scroll.contentItem as Flickable;
+                test.check(view.contentX>0,"horizontal wheel did not scroll along the edge");
+                for(const side of ["bottom","left","right"]) { settings.draft.appearance.side=side;settings.revision++;test.check(test.canvas.sideways===(side==="bottom"),"side projection did not update"); }
+                test.check(JSON.stringify(settings.draft.pages[0].items)===test.coordinates,"orientation changed canonical data");
                 console.log("EDITOR_INPUT_SMOKE_OK"); Qt.quit();
             }
             test.stage++;
