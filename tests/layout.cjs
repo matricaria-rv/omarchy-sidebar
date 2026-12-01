@@ -22,7 +22,7 @@ assert.equal(displayed.length,3);assert.equal(displayed[1].column,3);assert.equa
 assert.equal(sparse[1].row,5);
 let auto=ctx.automatic([],3,12,true,{});assert.equal(auto.length,3);
 assert.equal(ctx.automatic([{position:3},{position:6.0000001}],3,12,true,{}).length,1);
-assert.equal(ctx.automatic([],3,12,false,{}).length,0);
+assert.equal(ctx.automatic([],3,12,false,{}).length,3);
 assert.equal(ctx.automatic([],3,12,true,{autoSeparators:false}).length,0);
 let internal=ctx.separator({position:4.5,length:50,thickness:2,offset:7},3,12,true,60,12,708);
 assert.equal(internal.vertical,false);assert.equal(internal.y,83);assert.equal(internal.x,229);

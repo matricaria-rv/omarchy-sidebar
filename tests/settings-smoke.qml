@@ -76,7 +76,7 @@ ShellRoot {
             if (!firstId) throw new Error("separator id missing");
             editor.update("length", 50);
             editor.update("position", 2.5);
-            if (line.width !== 150 || line.y !== 143.5 || line.focus) throw new Error("separator geometry or focus failed");
+            if (line.width !== 84 || line.y !== 143.5 || line.focus) throw new Error("separator geometry or focus failed");
             if (settings.itemAt(5).row !== 1 || settings.itemAt(5).column !== 2) throw new Error("separator moved icons");
             settings.addSeparator(); settings.confirmPlacement(2);
             if (settings.separators.length !== 2) throw new Error("multiple separators failed");

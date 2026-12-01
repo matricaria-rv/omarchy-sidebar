@@ -1,5 +1,38 @@
 # Перевірки Omarchy Sidebar
 
+## v0.5.1 — 2026-12-01
+
+- Пройшли **131 Python-тест**,17 navigation assertions,63 960 reversible cells,
+  12 870 попередніх pixel cases та22 968 нових cases для vertical blocks/auto lines,
+  full100% dimensions/readable text bounds. Bash/Python syntax і строгий qmllint
+  пройшли, лише дозволений Info PanelWindow.
+- Пройшли Settings, editor-input, Icon Picker, errors, v05, **v051** Qt offscreen
+  probes; production backend bridge (4 layouts/config combinations) та recovery/
+  circuit/hidden session probes. У фінальних UI probes немає Binding loop,
+  ReferenceError, TypeError чи Unable to assign. Missing host icons/unsupported
+  masks/недоступний IPC в offscreen — відомі diagnostics, не live Wayland proof.
+- v051-smoke надсилає справжні QtTest wheel events: numeric value changes і source
+  bindings, no parent scroll на min/max, normal X/Y horizontal scroll, vertical
+  scroll regression, Shift page без scroll; running/hover/keyboard background states.
+- Header Text.visible/paintedWidth/height перевірені. Створено й візуально оглянуто
+  offscreen PNG: український заголовок видимий між mock icons, без перекриття.
+  Snapshot містить лише synthetic fixture, не користувацькі дані; у Git не додається.
+- Повторне відкриття перевірено після симульованого public closed signal та real
+  offscreen hide/remap; minimized restore/reused draft збережені. Це не фізичний
+  F10 або справжній compositor-close test. Python перевіряє повторний Lua focus за
+  точним address і native-mode propagation через IPC, legacy regressions збережені.
+- У локальному runtime journal підтверджено причину F10: Lua manager відхиляв
+  `focuswindow address:...` із parsing error. Виправлено dispatcher за usingLua,
+  не змінюючи binding. Live `hyprctl -j version` тут досі недоступний (socket timeout).
+- Border on/off save/reload зберігає width/color/pins/legacy indicator fields.
+  Read-only migration реального JSON пройшла: всі старі поля/items/separators
+  збережено, файл не змінювався. Backup залишається перед першим persistent save.
+- Test setup тепер явно ізолює OMARCHY_SIDEBAR_SERVICE=0 від середовища agent;
+  service-mode tests вмикають його самі. Production service/installer не змінені.
+- Ручне приймання: V0_5_1_TESTING.md (4 edges, scale/trackpad, F10 на інших
+  workspaces, typography, border), живий Hyprland агентом не тестувався.
+
+
 ## v0.5.0 — 2026-11-29
 
 ### Статус і межі

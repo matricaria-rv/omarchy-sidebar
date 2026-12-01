@@ -19,7 +19,7 @@ class BackendTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.config = Path(self.temp.name) / '.config'
-        environment = patch.dict(os.environ, XDG_STATE_HOME=str(Path(self.temp.name)/'.state'), XDG_RUNTIME_DIR=str(Path(self.temp.name)/'.runtime'))
+        environment = patch.dict(os.environ, OMARCHY_SIDEBAR_SERVICE='0', XDG_STATE_HOME=str(Path(self.temp.name)/'.state'), XDG_RUNTIME_DIR=str(Path(self.temp.name)/'.runtime'))
         environment.start(); self.addCleanup(environment.stop)
         self.patches = [patch.object(b, 'CONFIG', self.config), patch.object(b, 'ROOT', self.config / 'omarchy-sidebar')]
         for p in self.patches:

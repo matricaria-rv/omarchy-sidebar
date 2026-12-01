@@ -103,7 +103,7 @@ Frame {
                     required property var modelData
                     Layout.columnSpan: 2
                     Label { text: field.modelData.label; color: editor.foreground }
-                    SpinBox {
+                    WheelSpinBox {
                         Layout.fillWidth: true
                         editable: true
                         from: field.modelData.min * field.modelData.scale
@@ -128,8 +128,8 @@ Frame {
         }
         Item {
             visible: editor.separator
-            Layout.fillWidth: true; Layout.preferredHeight: 32; clip:true
-            SeparatorLine { entry: editor.entry || ({}); areaWidth: parent.width; pitch:24;gap:24;y:(parent.height-height)/2;foregroundColor:editor.foreground; themeColor: editor.separatorForeground; revision: editor.revision }
+            Layout.fillWidth: true; Layout.preferredHeight: Math.max(32,editor.value("fontSize",14)+8); clip:true
+            SeparatorLine { entry: editor.entry || ({}); areaWidth: parent.width; standalonePreview:true;pitch:24;gap:24;y:(parent.height-height)/2;foregroundColor:editor.foreground; themeColor: editor.separatorForeground; revision: editor.revision }
         }
     }
 }

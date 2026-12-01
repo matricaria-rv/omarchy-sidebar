@@ -15,7 +15,7 @@ import sys
 import threading
 import time
 
-VERSION = '0.5.0'
+VERSION = '0.5.1'
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state'))) / 'omarchy-sidebar'
 RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR', str(STATE))) / 'omarchy-sidebar'
@@ -230,7 +230,7 @@ def hypr_json(command):
     return json.loads(result.stdout)
 
 
-def focus_settings(request_id):
+def focus_settings(request_id, using_lua=False):
     """Focus only this shell's settings client; focuswindow also visits its workspace."""
     log = logger()
     pid = metadata().get('quickshellPid')
@@ -250,7 +250,8 @@ def focus_settings(request_id):
                 raise ValueError('Invalid settings window address')
             log.info('settings activation request=%s address=%s workspace=%s', request_id, address,
                      matches[0].get('workspace'))
-            result = subprocess.run(['hyprctl', 'dispatch', 'focuswindow', 'address:'+address],
+            command=['hyprctl','dispatch',f'hl.dsp.focus({{ window = "address:{address}" }})'] if using_lua else ['hyprctl','dispatch','focuswindow','address:'+address]
+            result = subprocess.run(command,
                                     capture_output=True, text=True, timeout=2)
             if result.returncode or result.stdout.strip() != 'ok':
                 raise RuntimeError('Settings focus dispatch failed: '+(result.stderr or result.stdout).strip())
@@ -284,7 +285,7 @@ def send_ipc(action):
             if not isinstance(response, dict): raise ValueError('Invalid settings IPC response')
             if not response.get('visible'):
                 raise RuntimeError('Settings request rejected: '+str(response.get('reason', 'unknown')))
-            focus_settings(request_id)
+            focus_settings(request_id,using_lua=response.get("usingLua") is True)
         return 0
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
         log.exception('ipc failed request=%s action=%s', request_id, action)

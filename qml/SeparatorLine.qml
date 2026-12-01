@@ -17,10 +17,12 @@ Item {
     property int rows: 12
     property bool sideways: false
     property bool allowHover: true
+    property var layoutSeparators: [entry]
+    property bool standalonePreview:false
     function value(key, fallback) { return revision >= 0 && entry[key] !== undefined ? entry[key] : fallback; }
     readonly property string displayMode: value("displayMode","line")
     readonly property bool withText: displayMode!=="line" && value("text","")!==""
-    readonly property var geometry: revision>=0 ? GridLayout.separatorFrame(entry,columns,rows,sideways,pitch,gap,areaWidth,blockSpacing) : ({})
+    readonly property var geometry: revision>=0 ? standalonePreview ? ({x:(areaWidth-areaWidth*value("length",70)/100)/2,y:0,width:areaWidth*value("length",70)/100,height:Math.max(24,value("fontSize",14)+8),vertical:false}) : GridLayout.separatorFrame(entry,columns,rows,sideways,pitch,gap,areaWidth,blockSpacing,layoutSeparators) : ({})
     readonly property color color: value("autoColor", !value("color", "")) ? themeColor : (value("color", "") || themeColor)
     readonly property real lineOpacity: value("opacity",0.4)
     readonly property real textGap: value("textGap",6)
@@ -34,10 +36,10 @@ Item {
         text: decoration.withText ? decoration.value("text","") : ""
         textFormat: Text.PlainText
         visible: decoration.withText && width>0 && height>=8
-        font.pixelSize: Math.max(1,Math.min(decoration.value("fontSize",14),decoration.height-2))
+        font.pixelSize: decoration.value("fontSize",14)
         font.bold: decoration.value("bold",true)
         width: Math.min(implicitWidth,decoration.width)
-        height: Math.min(implicitHeight,decoration.height)
+        height: Math.min(font.pixelSize*1.5,decoration.height)
         elide: Text.ElideRight; maximumLineCount: 1
         color: decoration.value("textColorRole","accent")==="foreground" ? decoration.foregroundColor : decoration.value("textColorRole","accent")==="custom" ? decoration.value("textColor",decoration.themeColor) : decoration.themeColor
         opacity: decoration.value("textOpacity",1)

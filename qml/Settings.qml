@@ -49,6 +49,7 @@ FloatingWindow {
         window.controller.close();
         if (picker.visible) picker.visible = false;
         const reused = visible;
+        if(visible && !backingWindowVisible && !minimized) {console.info("settings remapping hidden backing window");visible=false;}
         if (!reused) {
             window.controller.saveStatus = "";
             cell = 0;
@@ -66,6 +67,7 @@ FloatingWindow {
         return {visible: visible, reused: reused};
     }
     onVisibleChanged: { console.info("settings visibility=" + visible); if (!visible) { cancelPlacement(); propertyEditor.closeDialogs(); picker.visible = false; } }
+    onClosed:{console.info("settings native close: hiding reusable window");visible=false;minimized=false;}
     onBackingWindowVisibleChanged: console.info("settings mapped=" + backingWindowVisible)
     function itemAt(index, currentRevision) {
         if (!draftPage || index < 0 || index >= draft.appearance.columns * draft.appearance.rows) return null;
@@ -327,12 +329,14 @@ FloatingWindow {
                             id: setting
                             required property var modelData
                             Label { text: setting.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 260 }
-                            SpinBox { from: setting.modelData.min; to: setting.modelData.max; editable: true; value: window.revision >= 0 && window.draft ? Math.round((window.draft.appearance[setting.modelData.key] === undefined ? setting.modelData.defaultValue : window.draft.appearance[setting.modelData.key])*setting.modelData.scale) : 0; onValueModified: { window.draft.appearance[setting.modelData.key]=value/setting.modelData.scale; window.revision++; } }
+                            WheelSpinBox { from: setting.modelData.min; to: setting.modelData.max; editable: true; value: window.revision >= 0 && window.draft ? Math.round((window.draft.appearance[setting.modelData.key] === undefined ? setting.modelData.defaultValue : window.draft.appearance[setting.modelData.key])*setting.modelData.scale) : 0; onValueModified: { window.draft.appearance[setting.modelData.key]=value/setting.modelData.scale; window.revision++; } }
                         }
                     }
                     CheckBox { text: "Автоматичні перегородки між блоками"; checked: window.draft ? window.draft.appearance.autoSeparators !== false : true; onToggled: { window.draft.appearance.autoSeparators=checked; window.revision++; } }
                     TextField { Layout.fillWidth: true; placeholderText: "Колір автоліній #rrggbb; порожній = accent"; text: window.draft ? window.draft.appearance.autoSeparatorColor || "" : ""; onTextEdited: { window.draft.appearance.autoSeparatorColor=text; window.revision++; } }
                     MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; page: window.draftPage; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
+                    CheckBox {text:"Показувати зовнішню рамку";checked:window.revision>=0 && window.draft ? window.draft.appearance.borderVisible!==false : true;onToggled:{window.draft.appearance.borderVisible=checked;window.revision++;}}
+                    TextField {Layout.fillWidth:true;placeholderText:"Колір рамки #rrggbb; порожній = foreground";text:window.draft ? window.draft.appearance.borderColor||"" : "";onTextEdited:{window.draft.appearance.borderColor=text;window.revision++;}}
                     RunningSettings { Layout.fillWidth:true;editor:window }
                     Label { text: "Сітка та стиль"; color: window.controller.foreground }
                     Repeater {
@@ -341,7 +345,7 @@ FloatingWindow {
                             id: formRow1
                             required property var modelData
                             Label { text: formRow1.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
-                            SpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; if (formRow1.modelData.key === "radius") window.draft.appearance.followBarStyle = false; window.cell = Math.min(window.cell, window.draft.appearance.columns * window.draft.appearance.rows - 1); window.revision++; } }
+                            WheelSpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; if (formRow1.modelData.key === "radius") window.draft.appearance.followBarStyle = false; window.cell = Math.min(window.cell, window.draft.appearance.columns * window.draft.appearance.rows - 1); window.revision++; } }
                         }
                     }
                     CheckBox {
@@ -351,7 +355,7 @@ FloatingWindow {
                     }
                     RowLayout {
                         Label { text: "Непрозорість"; color: window.controller.foreground; Layout.preferredWidth: 210 }
-                        Slider { from: 0.1; to: 1; value: window.draft ? window.draft.appearance.opacity : 0.95; onMoved: { window.draft.appearance.opacity = value; window.draft.appearance.followBarStyle = false; window.revision++; } }
+                        WheelSlider { from: 0.1; to: 1; value: window.draft ? window.draft.appearance.opacity : 0.95; onMoved: { window.draft.appearance.opacity = value; window.draft.appearance.followBarStyle = false; window.revision++; } }
                     }
                     CheckBox { text: "Кольори активної теми Omarchy"; checked: window.draft ? window.draft.appearance.autoTheme : true; onToggled: {window.draft.appearance.autoTheme=checked;window.revision++;} }
                     Repeater {
@@ -391,7 +395,7 @@ FloatingWindow {
                             id: formRow4
                             required property var modelData
                             Label { text: formRow4.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 250 }
-                            SpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: {window.draft.behavior[formRow4.modelData.key] = value;window.revision++;} }
+                            WheelSpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: {window.draft.behavior[formRow4.modelData.key] = value;window.revision++;} }
                         }
                     }
                     RowLayout {

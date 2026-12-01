@@ -30,7 +30,7 @@ DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
     'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
-    'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,
+    'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,'borderVisible':True,'borderColor':'',
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
     'behavior': {'toggleKey': 'SUPER + ALT + Z', 'settingsKey': 'SUPER + ALT + F10',
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
@@ -73,13 +73,13 @@ def validate(value):
     for group,key,values in (('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
                              ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log')),('behavior','launchMode',('always','focus','focus-shift'))):
         if result[group][key] not in values: raise ValueError('Invalid '+key)
-    for key in ('autoSeparatorColor','runningColor'):
+    for key in ('autoSeparatorColor','runningColor','borderColor'):
         color=result['appearance'][key]
         if not isinstance(color,str) or (color and not re.fullmatch(r'#[0-9a-fA-F]{6}',color)): raise ValueError('Invalid '+key)
     if result['appearance']['runningAutoColor'] is False and not result['appearance']['runningColor']: raise ValueError('Вкажіть ручний колір індикатора #rrggbb.')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor'):
+    for key in ('autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('autostart', 'blockFullscreen','activationFollowsPanel','rememberPage'):

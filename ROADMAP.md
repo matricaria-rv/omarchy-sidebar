@@ -1,4 +1,4 @@
-# Стан і подальший розвиток після v0.5.0
+# Стан і подальший розвиток після v0.5.1
 
 ## Приймання релізу
 
@@ -38,3 +38,10 @@
 - v0.3.0: folders, managed icons, незалежні separator, schema1 additive migration.
 - v0.2.0: systemd/fallback runtime, bounded recovery, logs, Normal/zone0 і Lua integration.
 - v0.1: sparse grid, mouse/keyboard modes, installed apps, commands/settings.
+
+
+## Patch v0.5.1
+
+Виконано вісім запитаних виправлень. Автоматичне/offscreen приймання — VALIDATION.md;
+живі колеса/trackpad, F10 на інших workspaces, typography/scale та рамка —
+V0_5_1_TESTING.md. Основні напрями roadmap не розширені.

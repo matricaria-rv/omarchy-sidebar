@@ -1,5 +1,21 @@
 # Історія змін
 
+## 0.5.1 — 2026-12-01
+
+- Running bar замінено повним фоном іконки; running/hover/keyboard selection
+  відрізняються інтенсивністю й рамкою. Старі налаштування збережені.
+- Текст перегородки більше не обрізається до малого gap: додаткова visual clearance,
+  readable font, fractional text alignment без зміни saved position чи cells.
+- Block spacing й auto boundaries діють в обох орієнтаціях; line length100% рахується
+  від відповідної ширини/висоти блоку, без резерву під колишню running bar.
+- Numeric wheel controls споживають подію, зберігають value bindings і не scroll-ять
+  settings; explicit Flickable + mouse/touchpad X/Y wheel у main/editor, Shift pages.
+- Виправлено підтверджений у локальному журналі Lua focus error для F10: IPC передає
+  usingLua, CLI будує відповідний dispatcher. Native closed синхронізує visible;
+  повторна активація не знищує відкриту чернетку.
+- borderVisible окремий від borderWidth/borderColor; toggle не змінює padding/data.
+- Додано Python/Node/offscreen регресії та ручний сценарій. Live Hyprland не тестувався.
+
 ## 0.5.0 — 2026-11-29 (функціональний обсяг підготовлено; live приймання очікується)
 
 - Незалежний blockSpacing48px (0–128), спільна pixel geometry/extent/hit testing

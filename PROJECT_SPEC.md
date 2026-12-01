@@ -1,4 +1,4 @@
-# Специфікація Omarchy Sidebar v0.5.0
+# Специфікація Omarchy Sidebar v0.5.1
 
 ## Призначення і платформа
 
@@ -339,3 +339,15 @@ installer transaction та systemd runtime не переписувати зар�
   catalog/identities/folder availability, лише активна grid. Тривалу стабільність
   не вважати доведеною короткими smoke tests; окремий V0_5_TESTING.md обов’язковий.
 - Не додавати pin-open, folder preview, taskbar replacement чи сторонні widgets.
+
+
+## Уточнення v0.5.1
+
+Вісім patch-вимог мають пріоритет над описом v0.5.0: background running highlight
+з трьома відмінними станами; видимий текст у додаткових visual gaps; line length
+до100% блоку; vertical і horizontal blockSpacing/auto boundaries; numeric wheel
+без parent scrolling; horizontal X/Y mouse/touchpad scrolling із Shift pages;
+повторний F10 через reusable window/native Lua focus; independent borderVisible.
+Canonical cells/position, legacy indicator values, keys, pages/assets й async runtime
+не змінюються міграцією. Optional borderColor — порожній/hex, borderVisible — bool.
+Докладний сценарій приймання: V0_5_1_TESTING.md.

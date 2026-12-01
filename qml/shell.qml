@@ -47,14 +47,14 @@ ShellRoot {
     readonly property var separators: config ? (pageState.page ? (pageState.page.separators || []) : []) : []
     readonly property bool sideways: GridLayout.horizontal(appearance.side || "right")
     readonly property var viewSize: GridLayout.dimensions(appearance.columns || 3,appearance.rows || 12,sideways)
-    readonly property var visualItems: GridLayout.items(items,appearance.columns || 3,sideways,appearance.rows || 12,(appearance.iconSize||48)+(appearance.spacing||0),appearance.spacing||0,appearance.blockSpacing===undefined?48:appearance.blockSpacing)
+    readonly property var visualItems: GridLayout.items(items,appearance.columns || 3,sideways,appearance.rows || 12,(appearance.iconSize||48)+(appearance.spacing||0),appearance.spacing||0,appearance.blockSpacing===undefined?48:appearance.blockSpacing,separators)
     readonly property color background: appearance.autoTheme ? theme.background : (appearance.background || "#1a1b26")
     readonly property color foreground: appearance.autoTheme ? theme.foreground : (appearance.foreground || "#c0caf5")
     readonly property color separatorForeground: theme.accent || accent
     readonly property real surfaceOpacity: appearance.followBarStyle ? (theme.opacity === undefined ? 1 : theme.opacity) : (appearance.opacity || 0.95)
     readonly property real surfaceRadius: appearance.followBarStyle ? (theme.radius || 0) : (appearance.radius || 0)
-    readonly property int surfaceBorderWidth: appearance.borderWidth === undefined ? 1 : appearance.borderWidth
-    readonly property color surfaceBorderColor: foreground
+    readonly property int surfaceBorderWidth: appearance.borderVisible===false ? 0 : appearance.borderWidth === undefined ? 1 : appearance.borderWidth
+    readonly property color surfaceBorderColor: appearance.borderColor || foreground
     readonly property color accent: appearance.autoTheme ? theme.accent : (appearance.accent || "#7aa2f7")
     function request(action, value) { return backend.send(action, value); }
     function save(value) { saveStatus = "Збереження…"; request("save", value); }
@@ -110,11 +110,11 @@ ShellRoot {
     IpcHandler {
         target: "sidebar"
         function toggle(): void { console.info("ipc received action=toggle"); app.toggle(); console.info("ipc toggle result mode=" + app.mode); }
-        function settings(): string { console.info("ipc received action=settings"); return JSON.stringify(settingsWindow.showSettings()); }
+        function settings(): string { console.info("ipc received action=settings"); return JSON.stringify(Object.assign(settingsWindow.showSettings(),{usingLua:Hyprland.usingLua})); }
         function hide(): void { console.info("ipc received action=hide"); app.close(); }
         function status(): string {
             console.info("ipc received action=status");
-            return JSON.stringify({mode: app.mode, selected: app.selected, error: errorState.latest || app.error, errorCount: errorState.count, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, activePageId: app.activePageId, version: "0.5.0"});
+            return JSON.stringify({mode: app.mode, selected: app.selected, error: errorState.latest || app.error, errorCount: errorState.count, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, activePageId: app.activePageId, version: "0.5.1"});
         }
     }
     Connections {

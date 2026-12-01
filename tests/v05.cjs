@@ -16,7 +16,7 @@ for(const n of [1,2,3,4,12]) for(const rows of [1,2,10,12,40]) for(const gap of 
 }
 for(const side of [false,true]) {
  const f=grid.separatorFrame({position:3,displayMode:'lineText',text:'title',fontSize:30},3,12,side,60,12,708,48);
- assert.equal(f.vertical,side);assert.ok(side?f.width<=48:f.height<=12);
+ assert.equal(f.vertical,side);assert.ok(side?f.width>=48:f.height>=30);
 }
 const wm=moduleFor('WindowMatch');
 const catalog=[{id:'org.example.Editor.desktop',startupClass:'Editor'},{id:'Firefox',startupClass:'Navigator'},{id:'FirefoxProfile',startupClass:'Navigator'}];

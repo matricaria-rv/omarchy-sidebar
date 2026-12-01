@@ -79,9 +79,9 @@ ShellRoot {
                 const editor=test.find(settings.contentItem,"itemEditor");
                 editor.update("displayMode","lineText");editor.update("text","ПРОЄКТИ з довгою назвою");editor.update("textOpacity",0.9);editor.update("opacity",0.2);editor.update("fontSize",20);
                 test.check(line.lineOpacity===0.2 && line.opacity===1,"text and line opacity not independent");
-                test.check(line.height<=24,"text exceeded row gap");line.sideways=true;
-                test.check(line.geometry.vertical && line.width<=48,"vertical header exceeded block gap");
-                const label=test.find(line,"separatorText");test.check(label.rotation===0 && label.width<=48,"vertical header rotated or overlaps block");
+                test.check(line.height>=28,"text exceeded row gap");line.sideways=true;
+                test.check(line.geometry.vertical && line.width>=48,"vertical header exceeded block gap");
+                const label=test.find(line,"separatorText");test.check(label.rotation===0 && label.width<=line.width,"vertical header rotated or overlaps block");
                 test.check(tracker.matching({kind:"desktop",desktopId:"org.editor"}).length===2,"reactive window matching failed");
                 tracker.activate({kind:"desktop",desktopId:"org.editor"});
                 test.check(fakeManager.command==='hl.dsp.focus({ window = "address:0x22" })',"MRU Lua activation wrong");
@@ -91,7 +91,7 @@ ShellRoot {
                 fakeModel.values=[w1];fakeManager.rawEvent({name:"closewindow"});
                 test.check(tracker.matching({kind:"desktop",desktopId:"org.editor"}).length===1,"closed window remained matched");
                 fakeController.accent="#44aadd";test.check(runningMark.color.toString()==="#44aadd" && line.color.toString()==="#44aadd","theme accent not reactive");
-                test.check(runningMark.width===14.4 && runningMark.height===3,"running indicator defaults wrong");
+                test.check(runningMark.width===48 && runningMark.height===48,"running indicator defaults wrong");
                 const changed=JSON.parse(JSON.stringify(fakeController.config));changed.pages[0].items.reverse();fakeController.config=changed;
                 test.find(settings.contentItem,"mainTabs").currentIndex=3;
             }else if(test.stage===3){

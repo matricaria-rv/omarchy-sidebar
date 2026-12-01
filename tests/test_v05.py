@@ -151,7 +151,7 @@ class V05Tests(unittest.TestCase):
         self.assertNotIn('SECRET',json.dumps(rows));self.assertIn('launch accepted',json.dumps(rows))
         with patch.object(b.diagnostics.subprocess,'run',return_value=subprocess.CompletedProcess([],0,'v0.5.0','SECRET_ENV')):
             report=b.handle(dict(action='diagnostics',config=None))['diagnostics']
-        self.assertNotIn('SECRET',json.dumps(report));self.assertEqual(report['version'],'0.5.0')
+        self.assertNotIn('SECRET',json.dumps(report));self.assertEqual(report['version'],b.diagnostics.VERSION)
         path=Path(self.temp.name)/'safe.txt';b.handle(dict(action='save-log',config={'path':str(path)}))
         self.assertNotIn('SECRET',path.read_text());self.assertLessEqual(len(path.read_text().splitlines()),500)
         for action in ('archive-export','save-log'):

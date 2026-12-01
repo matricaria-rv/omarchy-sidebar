@@ -1,4 +1,4 @@
-# Архітектура v0.5.0
+# Архітектура v0.5.1
 
 ## Процеси та життєвий цикл
 
@@ -452,3 +452,29 @@ API звірено з [Hyprland model](https://quickshell.org/docs/v0.3.0/types/
 [актуальними dispatchers](https://wiki.hypr.land/configuring/core/dispatchers/),
 а також установленими qmltypes. lastIpcObject не обіцяє самостійного refresh усіх
 полів — це враховано event hydration. Реальний compositor focus потребує ручного тесту.
+
+
+## Patch v0.5.1
+
+GridLayout.measure визначає blockWidth/blockHeight, horizontal/vertical block gaps
+та readable row gaps з fontSize+8. Pixel/extent/gaps/separator/frame/navigation
+використовують ту саму геометрію і page.separators. Text placement візуально округлює
+fractional position, не змінюючи JSON. 100% line length — dimension блоку, не viewport.
+RunningIndicator тепер background Item під AppIcon: fill strength0.22/0.36/0.56,
+outline0/1/2 для running/hover/selected. Legacy length/thickness не видаляються.
+
+ScrollView має sole explicit Flickable. GridWheelHandler обробляє vertical/horizontal
+axes, Mouse/TouchPad, зупиняє inertia і споживає Shift page events. WheelSpinBox/
+WheelSlider використовують native increase/decrease, тож binding не розривається,
+та приймають подію навіть на межі діапазону. Перевірено реальними QtTest wheel events.
+
+У журналі старої версії підтверджено помилку Lua parsing legacy focuswindow address.
+Settings IPC додає usingLua, focus_settings обирає Lua/legacy dispatch без зміни
+binds і підтверджує exact address через activewindow. Settings.onClosed синхронізує
+proxy.visible; приховане backing window можна remap, відкриту чернетку не скидати.
+Відключення borderVisible задає effective width0, але padding використовує збережену
+товщину, тому координати не зсуваються. Колір — borderColor або foreground.
+
+API звірено з [WheelHandler](https://doc.qt.io/qt-6/qml-qtquick-wheelhandler.html),
+[FloatingWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/FloatingWindow/)
+та встановленими qmltypes. Native compositor/physical F10 ще потребують ручного тесту.

@@ -2,7 +2,7 @@
 
 ## Контекст
 
-Це Omarchy Sidebar v0.5.0: незалежний Quickshell/QML launcher для Hyprland.
+Це Omarchy Sidebar v0.5.1: незалежний Quickshell/QML launcher для Hyprland.
 Перед роботою прочитайте README.md, PROJECT_SPEC.md, ARCHITECTURE.md,
 VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST описують історію v0.1. Основна документація українською, код та файли англійською.
 Нові сценарії папок/іконок/перегородок — V0_3_TESTING.md.
@@ -134,3 +134,16 @@ IPC settings має підтверджувати показ і фокус точ
 - Додатково до check.sh запускати v05-smoke, усі попередні input/picker/errors/backend/
   session probes. tests/v05.cjs містить незалежні geometry/matching/pages тести.
   ZIP тестувати в temporary HOME, включно з corrupt/traversal/symlink/FIFO/rollback.
+
+
+## Patch v0.5.1
+
+- Measure/pixel/extent/separator/gaps повинні отримувати ті самі page.separators;
+  block spacing працює в обох орієнтаціях. Немає зміни canonical coordinates.
+- Text rows резервують visual space; не повертати старе clip-to-small-gap.
+- RunningIndicator — повний background; не повертати strip/tail чи стирати legacy values.
+- Numeric wheel має приймати event і зберігати QML value binding; root/editor використовують
+  explicit Flickable. Shift wheel залишається page switch, не content scroll.
+- F10 IPC передає usingLua. Не припускати legacy focuswindow для Lua manager;
+  focus success — exact address confirmation, а не лише dispatcher exit0.
+- Після змін запускати також v051-smoke і tests/v051.cjs; border toggle не стирає color/width.
