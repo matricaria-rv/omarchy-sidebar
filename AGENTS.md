@@ -147,3 +147,14 @@ IPC settings має підтверджувати показ і фокус точ
 - F10 IPC передає usingLua. Не припускати legacy focuswindow для Lua manager;
   focus success — exact address confirmation, а не лише dispatcher exit0.
 - Після змін запускати також v051-smoke і tests/v051.cjs; border toggle не стирає color/width.
+
+
+## Shift launch
+
+- Shift завжди обходить activation, включно з legacy focus mode. Optional repeatCommand
+  застосовується лише до transient command payload; pinned item не змінювати.
+- Не вгадувати --new-window для довільних програм. Порожнє поле — normal launcher;
+  це не гарантія нового вікна single-instance app без її власного прапорця.
+- Repeat overrides також є custom commands для ZIP consent/import warnings.
+- Після змін input/router виконувати `scripts/smoke-settings.sh launch-input-smoke`:
+  це production mouse/key components із справжніми QtTest Shift events.

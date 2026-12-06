@@ -1,5 +1,15 @@
 # Історія змін
 
+## Невипущені виправлення — 2026-12-07
+
+- Shift+клік/Return/Numpad Enter завжди обходить native focus, також у legacy focus mode.
+- Додано optional repeatCommand у властивості desktop/folder/command: explicit
+  new-window invocation, empty fallback, async UWSM/systemd без mutation pinned model.
+- LauncherMouseArea/LauncherKeyScope спільні для production input і реальних QtTest
+  modifier events; збережено arrows/pages/Esc, hover і running identity.
+- Validation/save/reload та ZIP round trip підтримують поле. Повторні команди
+  враховуються в export consent/import warning, не виконуються під час імпорту.
+
 ## 0.5.1 — 2026-12-01
 
 - Running bar замінено повним фоном іконки; running/hover/keyboard selection

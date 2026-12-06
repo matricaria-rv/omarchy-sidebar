@@ -129,7 +129,7 @@ def read_archive(path, backend):
 def summary(config,metadata,icons,fingerprint):
     items=[item for page in config['pages'] for item in page['items']]
     return dict(metadata=metadata,pages=len(config['pages']),items=len(items),icons=len(icons),
-                commands=sum(item['kind']=='command' for item in items),fingerprint=fingerprint)
+                commands=sum(item['kind']=='command' for item in items)+sum(bool(item.get('repeatCommand','').strip()) for item in items),fingerprint=fingerprint)
 
 
 def preview(path,backend):
@@ -139,7 +139,7 @@ def preview(path,backend):
 
 def export(path,backend,allow_commands=False):
     config=copy.deepcopy(backend.load());icons={}
-    if any(item['kind']=='command' for page in config['pages'] for item in page['items']) and not allow_commands:
+    if any(item['kind']=='command' or item.get('repeatCommand','').strip() for page in config['pages'] for item in page['items']) and not allow_commands:
         raise ValueError('Експорт власних команд потребує підтвердження: вони можуть містити введені користувачем секрети.')
     for page in config['pages']:
         for item in page['items']:

@@ -32,7 +32,7 @@ const found=wm.matches({kind:'desktop',desktopId:'org.example.Editor'},wm.catalo
 assert.equal(wm.ordered(found,{})[0].address,'0xdef');assert.equal(wm.ordered(found,{'0xabc':4})[0].address,'abc');
 assert.equal(wm.focusRequest('abc',true),'hl.dsp.focus({ window = "address:0xabc" })');assert.equal(wm.focusRequest('0xabc',false),'focuswindow address:0xabc');
 assert.throws(()=>wm.focusRequest('abc; exec bad',true));
-assert.equal(wm.shouldFocus('always',false),false);assert.equal(wm.shouldFocus('focus',true),true);assert.equal(wm.shouldFocus('focus-shift',true),false);assert.equal(wm.shouldFocus('focus-shift',false),true);
+assert.equal(wm.shouldFocus('always',false),false);assert.equal(wm.shouldFocus('focus',true),false);assert.equal(wm.shouldFocus('focus-shift',true),false);assert.equal(wm.shouldFocus('focus-shift',false),true);
 const pages=moduleFor('Pages');
 const config={appearance:{columns:3,rows:12},behavior:{startPageId:'main'},pages:[{id:'main',items:[{kind:'folder',name:'kept',path:'/tmp',row:5,column:2}],separators:[{id:'old',kind:'separator',position:3,text:'kept',displayMode:'lineText'}]}]};
 const canonical=JSON.stringify(config.pages[0]);const id=pages.create(config,'Work');
@@ -48,4 +48,13 @@ const nav=moduleFor('Navigation');
 const around=[{row:5,column:0},{row:1,column:2},{row:3,column:1}];
 assert.equal(nav.next(grid.items(around,3,true,12,60,12,0),0,0,-1,12,3),1);
 assert.equal(nav.next(grid.items(around,3,true,12,60,12,128),0,0,-1,12,3),2);
+// Shift always bypasses native focus, even for the legacy focus-only setting.
+for(const mode of ['always','focus','focus-shift']) assert.equal(wm.shouldFocus(mode,true),false);
+const chrome={kind:'desktop',desktopId:'google-chrome.desktop',name:'Chrome',row:5,column:2,icon:'chrome',windowClass:'Google-chrome',repeatCommand:'google-chrome-stable --new-window'};
+const saved=JSON.stringify(chrome),repeat=wm.launchItem(chrome,true);
+assert.equal(wm.launchItem(chrome,false),chrome);assert.equal(repeat.kind,'command');assert.equal(repeat.command,'google-chrome-stable --new-window');assert.equal(JSON.stringify(chrome),saved);
+assert.equal(wm.hasCustomCommand(chrome),true);
+for(const value of [undefined,'','   ']){const entry={...chrome,repeatCommand:value};assert.equal(wm.launchItem(entry,true),entry);assert.equal(wm.hasCustomCommand(entry),false);}
+assert.equal(wm.launchItem({kind:'command',name:'task',command:'old',repeatCommand:'new'},true).command,'new');
+assert.equal(wm.launchItem({kind:'folder',name:'folder',path:'/tmp',repeatCommand:'file-manager --new-window'},true).kind,'command');
 console.log('v0.5: '+cases+' pixel geometry cells; block gaps, passive text frames, window identity/MRU/focus and page CRUD/transfer passed');

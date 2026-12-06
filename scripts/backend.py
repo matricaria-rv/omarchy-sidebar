@@ -118,6 +118,9 @@ def validate(value):
             if not isinstance(item.get(key), str) or not item[key].strip() or '\0' in item[key]:
                 raise ValueError(f'Missing or invalid {key}')
             if item['kind'] == 'folder': local_path(item['path'])
+            repeat = item.get('repeatCommand', '')
+            if not isinstance(repeat,str) or '\0' in repeat or len(repeat)>8192:
+                raise ValueError('Некоректна команда повторного запуску (до 8192 символів, без NUL).')
             manual = item.get('windowClass', '')
             if not isinstance(manual,str) or len(manual)>200 or any(ord(c)<32 for c in manual):
                 raise ValueError('Invalid windowClass')

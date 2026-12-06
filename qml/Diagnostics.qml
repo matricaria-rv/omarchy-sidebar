@@ -4,6 +4,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs as Dialogs
 import Quickshell
+import "WindowMatch.js" as WindowMatch
 
 Item {
     id: panel
@@ -98,7 +99,7 @@ Item {
     Label { text:panel.report.logPolicy||"Журнал обмежений 128 KiB/500 записами; довільний текст, команди та stderr приховані.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
         }
     }
-    Dialogs.FileDialog { id:exportDialog;title:"Експортувати збережену конфігурацію";fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"zip";nameFilters:["ZIP (*.zip)"];onAccepted:{panel.exportPath=selectedFile.toString();if(panel.controller.config.pages.some(p=>p.items.some(i=>i.kind==="command"))) exportConfirm.open();else panel.send("archive-export",{path:panel.exportPath,includeCommands:false});} }
+    Dialogs.FileDialog { id:exportDialog;title:"Експортувати збережену конфігурацію";fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"zip";nameFilters:["ZIP (*.zip)"];onAccepted:{panel.exportPath=selectedFile.toString();if(panel.controller.config.pages.some(p=>p.items.some(i=>WindowMatch.hasCustomCommand(i)))) exportConfirm.open();else panel.send("archive-export",{path:panel.exportPath,includeCommands:false});} }
     Dialogs.FileDialog { id:importDialog;title:"Виберіть резервну копію";fileMode:Dialogs.FileDialog.OpenFile;nameFilters:["ZIP (*.zip)"];onAccepted:{panel.archivePath=selectedFile.toString();panel.send("archive-preview",{path:panel.archivePath});} }
     Dialogs.FileDialog { id:logDialog;title:"Зберегти очищений журнал";fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"txt";onAccepted:panel.send("save-log",{path:selectedFile.toString()}) }
     Dialog {

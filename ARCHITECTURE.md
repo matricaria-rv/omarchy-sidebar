@@ -478,3 +478,21 @@ proxy.visible; приховане backing window можна remap, відкри�
 API звірено з [WheelHandler](https://doc.qt.io/qt-6/qml-qtquick-wheelhandler.html),
 [FloatingWindow](https://quickshell.org/docs/v0.3.0/types/Quickshell/FloatingWindow/)
 та встановленими qmltypes. Native compositor/physical F10 ще потребують ручного тесту.
+
+
+## Shift launch override — 2026-12-07
+
+Production LauncherMouseArea і LauncherKeyScope передають bool forceNew з Qt.ShiftModifier
+для click/Return/Enter. WindowMatch.shouldFocus завжди false при Shift незалежно від
+legacy activation mode; normal always/focus/focus-shift policy лишається збереженою.
+Root launch спочатку обходить focus, далі WindowMatch.launchItem будує transient
+{kind:command,name,command:repeatCommand}, лише якщо override непорожній. Інакше
+використовує original launch payload. Desktop Entry existence перевіряється тільки
+для payload.kind=desktop, тож explicit command не залежить від старого desktopId.
+
+Pinned entry ніколи не переписується в command: running identity/cache/coordinates
+й наступний звичайний focus не змінюються. Backend виконує payload через існуючий
+async launch_command/application_command, без нових timeout/replay чи IPC changes.
+Optional repeatCommand — string до8192 без NUL; load не додає порожні поля в legacy
+items. Власна shell-команда є explicit user intent, не auto-guessed browser flags.
+Archive counts/consent охоплюють і repeatCommand на desktop/folder, не лише command-kind.

@@ -91,21 +91,14 @@ PanelWindow {
         color: Qt.rgba(panel.controller.background.r,panel.controller.background.g,panel.controller.background.b,panel.controller.surfaceOpacity)
         radius: panel.controller.surfaceRadius
         border.color: panel.controller.surfaceBorderColor; border.width: panel.controller.surfaceBorderWidth
-        FocusScope {
+        LauncherKeyScope {
             anchors.fill: parent
             focus: panel.opened && panel.controller.mode==="keyboard"
             onFocusChanged: { if(focus) forceActiveFocus(); }
-            Keys.onPressed: event => {
-                const dx=event.key===Qt.Key_Left?-1:event.key===Qt.Key_Right?1:0;
-                const dy=event.key===Qt.Key_Up?-1:event.key===Qt.Key_Down?1:0;
-                if(dx||dy) panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows);
-                else if(event.key===Qt.Key_Return || event.key===Qt.Key_Enter) panel.controller.launch(panel.controller.selected,!!(event.modifiers & Qt.ShiftModifier));
-                else if(event.key===Qt.Key_PageUp) panel.controller.nextPage(-1);
-                else if(event.key===Qt.Key_PageDown) panel.controller.nextPage(1);
-                else if(event.key===Qt.Key_Escape) panel.controller.close();
-                else return;
-                event.accepted=true;
-            }
+            onMoveRequested:(dx,dy)=>panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows)
+            onLaunchRequested:forceNew=>panel.controller.launch(panel.controller.selected,forceNew)
+            onPageRequested:delta=>panel.controller.nextPage(delta)
+            onCloseRequested:panel.controller.close()
             ScrollView {
                 id: gridScroll
                 anchors.fill: parent; anchors.margins: panel.pad
@@ -138,7 +131,7 @@ PanelWindow {
                                 }
                                 AppIcon { anchors.fill: parent; anchors.margins: 2; entry: cell.entry; iconRoot: panel.controller.iconRoot }
                                 Text { anchors.right: parent.right; anchors.top: parent.top; text: "!"; color: "#bd7777"; visible: panel.controller.isUnavailable(cell.entry) }
-                                MouseArea { id: hit; anchors.fill: parent; hoverEnabled: true; onClicked: mouse => panel.controller.launch(cell.sourceIndex,!!(mouse.modifiers & Qt.ShiftModifier)) }
+                                LauncherMouseArea { id:hit;anchors.fill:parent;onLaunchRequested:forceNew=>panel.controller.launch(cell.sourceIndex,forceNew) }
                                 ToolTip.visible: hit.containsMouse; ToolTip.text: entry.name+(panel.controller.isUnavailable(cell.entry) ? " — недоступно" : "")
                             }
                         }

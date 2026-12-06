@@ -75,12 +75,13 @@ ShellRoot {
         if(WindowMatch.shouldFocus(behavior.launchMode || "focus-shift",!!forceNew) && isRunning(item)) {
             close(); Qt.callLater(()=>windows.activate(item)); return;
         }
-        if (item.kind === "desktop") {
-            const entry = DesktopEntries.byId(item.desktopId);
+        const payload=WindowMatch.launchItem(item,!!forceNew);
+        if (payload.kind === "desktop") {
+            const entry = DesktopEntries.byId(payload.desktopId);
             if (!entry) { reportError("Програму видалено: " + item.name); return; }
         }
         lastLaunchMode = mode;
-        request("launch", item);
+        request("launch", payload);
         close();
     }
     BackendSession {

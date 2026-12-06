@@ -34,4 +34,15 @@ function focusRequest(value,lua) {
     const addr=address(value); if(!addr) throw new Error("Invalid window address");
     return lua ? 'hl.dsp.focus({ window = "address:'+addr+'" })' : "focuswindow address:"+addr;
 }
-function shouldFocus(mode,shift) { return mode!=="always" && !(mode==="focus-shift" && shift); }
+function shouldFocus(mode,shift) { return !shift && mode!=="always"; }
+
+// Construct a transient launch payload. Never modify the pinned item/model:
+// presence indicators and future ordinary clicks must keep its Desktop Entry ID.
+function launchItem(entry,forceNew) {
+    if(forceNew && typeof entry.repeatCommand==="string" && entry.repeatCommand.trim())
+        return {kind:"command",name:entry.name,command:entry.repeatCommand};
+    return entry;
+}
+function hasCustomCommand(entry) {
+    return entry.kind==="command" || (typeof entry.repeatCommand==="string" && entry.repeatCommand.trim().length>0);
+}

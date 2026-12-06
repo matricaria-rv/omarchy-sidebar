@@ -351,3 +351,14 @@ installer transaction та systemd runtime не переписувати зар�
 Canonical cells/position, legacy indicator values, keys, pages/assets й async runtime
 не змінюються міграцією. Optional borderColor — порожній/hex, borderVisible — bool.
 Докладний сценарій приймання: V0_5_1_TESTING.md.
+
+
+## Повторний запуск — 2026-12-07
+
+Shift+клік/Shift+Return/Shift+Enter обходить native activation у всіх режимах.
+Для звичайного натискання існуючі launch modes збережені. Optional item.repeatCommand
+(str≤8192, без NUL) задає shell-команду лише для Shift; empty/absent — normal launcher.
+UI поле доступне для desktop/command/folder. Підтримати save/copy/pages/ZIP, consent
+для export/import warnings, не запускати при import. Source kind/desktopId/icon/
+windowClass/cell та running indicators не змінюються. Нове вікно залежить від
+підтримки програми та її explicit flags (приклад Chrome: --new-window).

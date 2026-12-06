@@ -1,5 +1,43 @@
 # Перевірки Omarchy Sidebar
 
+## Shift-запуск — 2026-12-07 (виправлення v0.5.1)
+
+- `scripts/check.sh`: **137 Python-тестів**, Node navigation/layout/v05/v051,
+  Bash/Python syntax та строгий qmllint пройшли. Залишено лише дозволений
+  Info про PanelWindow; це не перевірка Layer Shell.
+- Нові 6 Python-тестів перевіряють optional repeatCommand, save/load/очищення,
+  відмову без зміни JSON для некоректних значень, асинхронний UWSM launch,
+  реальну нешкідливу команду з Unicode/пробілами/спецсимволами,
+  незмінність desktop launch та ZIP consent/roundtrip без виконання команд.
+- `scripts/smoke-settings.sh launch-input-smoke`: `SHIFT_LAUNCH_SMOKE_OK`.
+  Справжні QtTest mouse/key events на production LauncherMouseArea/LauncherKeyScope:
+  click/Enter активують знайдене вікно, Shift+click/Return/numpad Enter формують
+  repeat payload; legacy focus теж обходиться. Перевірено введення/очищення поля
+  ItemEditor, fallback Desktop Entry, незмінність pinned identity/coordinates та
+  matching для running indicator; arrows/PageDown/Esc залишаються робочими.
+- Повторно пройшли settings, editor-input, icon-picker, errors, v05 та v051
+  offscreen probes, backend bridge (4 варіанти), recovery/circuit/hidden session.
+  У логах probes немає Binding loop/ReferenceError/TypeError/Unable to assign.
+- Реальний JSON користувача валідовано read-only: сторінки та збережені параметри
+  збережені, байти файла не змінювалися. Встановлювач/Hyprland/systemd не змінені;
+  регресійні тести повторного встановлення входять до check.sh.
+- Chrome та живий Hyprland не запускалися/не тестувалися. Offscreen не підтверджує
+  фізичні hotkeys, focus compositor чи фактичне створення нового вікна Chrome.
+  Без repeatCommand звичайний launcher може сам активувати single-instance програму.
+
+### Ручна перевірка Shift після оновлення
+
+1. Відкрийте налаштування через SUPER+ALT+F10. Виберіть Chrome, у властивостях
+   задайте «Команда для Shift-запуску»: `google-chrome-stable --new-window`, збережіть.
+2. Із відкритим Chrome звичайні click/Enter мають активувати наявне вікно;
+   Shift+click, Shift+Enter та Shift+numpad Enter — відкрити нове вікно.
+3. Перевірте running highlight, координати/іконку ярлика, повторний звичайний click
+   і активацію з іншого workspace. Перевірте збереження поля після перезапуску.
+4. Очистьте поле й збережіть: Shift передає звичайний Desktop Entry запускнику,
+   подальша single-instance поведінка визначається програмою.
+5. За бажанням задайте неіснуючу команду й перевірте справжню помилку через
+   компактний індикатор/журнал, потім поверніть правильне значення.
+
 ## v0.5.1 — 2026-12-01
 
 - Пройшли **131 Python-тест**,17 navigation assertions,63 960 reversible cells,

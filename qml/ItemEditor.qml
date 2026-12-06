@@ -63,6 +63,15 @@ Frame {
         }
         Label { visible: !editor.separator; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: editor.foreground; text: "Файл іконки копіюється при збереженні (до 10 MiB)." }
         Label { visible: !editor.separator && iconPreview.failed; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: editor.foreground; text: "Не вдалося відобразити іконку; використано стандартну." }
+        TextField {
+            objectName:"repeatCommandField";visible:!editor.separator;Layout.fillWidth:true
+            placeholderText:"Команда для Shift-запуску (необов’язково)";maximumLength:8192
+            text:editor.value("repeatCommand","");onTextEdited:editor.update("repeatCommand",text)
+        }
+        Label {
+            visible:!editor.separator;Layout.fillWidth:true;wrapMode:Text.WordWrap;color:editor.foreground
+            text:"Shift+клік / Shift+Enter: наприклад google-chrome-stable --new-window. Порожнє поле — звичайний запуск програми."
+        }
         TextField {visible:!editor.separator;Layout.fillWidth:true;placeholderText:"Точний class/app ID вікна (необов’язково)";maximumLength:200;text:editor.value("windowClass","");onTextEdited:editor.update("windowClass",text)}
         ColumnLayout {
             visible:editor.separator;Layout.fillWidth:true
