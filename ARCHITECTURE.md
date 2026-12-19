@@ -496,3 +496,24 @@ async launch_command/application_command, без нових timeout/replay чи 
 Optional repeatCommand — string до8192 без NUL; load не додає порожні поля в legacy
 items. Власна shell-команда є explicit user intent, не auto-guessed browser flags.
 Archive counts/consent охоплюють і repeatCommand на desktop/folder, не лише command-kind.
+
+## Представлення каруселей (2026-12-19)
+
+appearance.displayMode: grid (default), linear, circular. CarouselLayout.js створює
+slots із canonical items і separators: зберігає holes, групування за rows та sourceIndex,
+але не змінює JSON. CarouselView завантажує лише видимі делегати через Loader,
+обчислює відстань до animated cursor і finite/loop selection. Auto separators
+додаються похідно через GridLayout.automatic без дублів із користувацькими межами.
+Linear використовує Sidebar surface та існуючі length/side/focus механізми.
+CircularPanel має окрему компактну Layer Shell surface, Normal/zone0, fullscreen
+і activeScreen guard; Sidebar лишається edge trigger без другого keyboard grab.
+У прихованому стані carousel delegates вивантажені, нових polling timers немає.
+
+LauncherMouseArea тримає Shift від press до click (скасування скидає latch).
+LauncherKeyScope обробляє arrows/WASD, Enter/Space; всі ведуть до єдиного launch.
+WheelInput.js вибирає dominant axis; кожна подія обробляється одним із двох
+WheelHandlers. CarouselWheelHandler акумулює high-resolution deltas, Shift веде
+лише до page navigation. GridWheelHandler зберігає oriented grid scrolling.
+Settings має navigation index і map до єдиного shared editor/form stack. Groups
+та Programs використовують ту саму чернетку; Diagnostics.archiveOnly розділяє
+ZIP та діагностику без дублювання підтверджень і response handlers.

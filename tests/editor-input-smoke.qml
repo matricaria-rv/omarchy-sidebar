@@ -41,6 +41,7 @@ ShellRoot {
         onTriggered: {
             if (test.stage === 0) {
                 settingsWindow.showSettings();
+                test.find(settingsWindow.contentItem,"mainTabs").currentIndex=2;driver.wait(20);
                 test.canvas=test.find(settingsWindow.contentItem,"gridEditor");
                 test.check(!!test.canvas,"grid missing");
                 test.coordinates=JSON.stringify(settingsWindow.draft.pages[0].items);

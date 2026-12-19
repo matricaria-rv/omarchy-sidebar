@@ -6,13 +6,16 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import "Navigation.js" as Navigation
 import "GridLayout.js" as GridLayout
+import "CarouselLayout.js" as Carousel
 
 PanelWindow {
     id: panel
     required property var controller
     readonly property var a: controller.appearance
     readonly property var b: controller.behavior
-    readonly property string side: a.side || "right"
+    readonly property bool circular: a.displayMode==="circular"
+    readonly property bool linear: a.displayMode==="linear"
+    readonly property string side: circular && a.circularPosition!=="center" ? (a.circularPosition||"right") : a.side || "right"
     readonly property bool sideways: GridLayout.horizontal(side)
     readonly property var viewSize: GridLayout.dimensions(a.columns||3,a.rows||12,sideways)
     readonly property real pitch: (a.iconSize||48)+(a.spacing||0)
@@ -24,12 +27,13 @@ PanelWindow {
     readonly property var gridExtent: GridLayout.extent(a.columns||3,a.rows||12,sideways,pitch,a.spacing||0,blockSpacing,controller.separators)
     readonly property real gridWidth: gridExtent.width
     readonly property real gridHeight: gridExtent.height
-    readonly property real crossSize: (sideways ? gridHeight : gridWidth)+2*pad
+    readonly property real crossSize: linear ? (a.carouselUnit==="row" ? (a.columns||3)*((a.carouselIconSize||48)+(a.carouselSpacing===undefined?16:a.carouselSpacing)) : (a.carouselIconSize||48))+2*pad : (sideways ? gridHeight : gridWidth)+2*pad
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property bool blocked: !controller.ready || !!(b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
     readonly property bool opened: !!screen && controller.mode!=="hidden" && controller.activeScreen===screen.name && !blocked
     readonly property real availableLength: sideways ? width : height
-    readonly property real surfaceLength: GridLayout.length(availableLength,(sideways?gridWidth:gridHeight)+2*pad+footer,a.lengthMode||"full",a.lengthPercent||70)
+    readonly property real linearLength:linear?Carousel.slots(controller.items,controller.separators,a.columns||3,a.rows||12,a.carouselUnit||"icon").length*((a.carouselIconSize||48)+(a.carouselSpacing===undefined?16:a.carouselSpacing)):0
+    readonly property real surfaceLength: GridLayout.length(availableLength,(linear?linearLength:sideways?gridWidth:gridHeight)+2*pad+footer,a.lengthMode||"full",a.lengthPercent||70)
     readonly property real lengthOffset: GridLayout.offset(availableLength,surfaceLength,a.alignment||"center")
     readonly property real activationStart: (b.activationFollowsPanel!==false ? lengthOffset : 0)+(b.activationFollowsPanel!==false ? surfaceLength : availableLength)*(b.edgeStart||0)/100
     readonly property real activationLength: (b.activationFollowsPanel!==false ? surfaceLength : availableLength)*((b.edgeEnd||100)-(b.edgeStart||0))/100
@@ -43,15 +47,15 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.namespace: "omarchy-sidebar"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: opened && controller.mode==="keyboard" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened && !circular && controller.mode==="keyboard" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
-        x: panel.opened ? surface.x : panel.sideways ? panel.activationStart : panel.side==="left" ? 0 : panel.width-(panel.b.edgeWidth||2)
-        y: panel.opened ? surface.y : !panel.sideways ? panel.activationStart : panel.side==="top" ? 0 : panel.height-(panel.b.edgeWidth||2)
-        width: panel.blocked ? 0 : panel.opened ? surface.width : panel.sideways ? panel.activationLength : (panel.b.edgeWidth||2)
-        height: panel.blocked ? 0 : panel.opened ? surface.height : panel.sideways ? (panel.b.edgeWidth||2) : panel.activationLength
+        x: panel.opened && !panel.circular ? surface.x : panel.sideways ? panel.activationStart : panel.side==="left" ? 0 : panel.width-(panel.b.edgeWidth||2)
+        y: panel.opened && !panel.circular ? surface.y : !panel.sideways ? panel.activationStart : panel.side==="top" ? 0 : panel.height-(panel.b.edgeWidth||2)
+        width: panel.blocked ? 0 : panel.opened && !panel.circular ? surface.width : panel.sideways ? panel.activationLength : (panel.b.edgeWidth||2)
+        height: panel.blocked ? 0 : panel.opened && !panel.circular ? surface.height : panel.sideways ? (panel.b.edgeWidth||2) : panel.activationLength
     }
     Timer { id: openTimer; interval: panel.b.openDelay||0; onTriggered: { if(panel.screen && hover.hovered && !panel.blocked && panel.controller.mode!=="keyboard") { panel.controller.activeScreen=panel.screen.name; panel.controller.mode="mouse"; } } }
-    Timer { id: hideTimer; interval: panel.b.hideDelay||0; onTriggered: { if(panel.controller.mode==="mouse" && panel.screen && panel.controller.activeScreen===panel.screen.name && !hover.hovered && !badge.hovered) panel.controller.close(); } }
+    Timer { id: hideTimer; interval: panel.b.hideDelay||0; onTriggered: { if(panel.controller.mode==="mouse" && panel.screen && panel.controller.activeScreen===panel.screen.name && !hover.hovered && !badge.hovered && !panel.circular) panel.controller.close(); } }
     HoverHandler {
         id: hover
         onHoveredChanged: {
@@ -62,7 +66,7 @@ PanelWindow {
     Connections { target: badge; function onHoveredChanged() { if(badge.hovered) hideTimer.stop(); else if(panel.controller.mode==="mouse") hideTimer.restart(); } }
     onBlockedChanged: { if(blocked && screen && controller.activeScreen===screen.name) controller.close(); }
     function scrollSelected() {
-        if(!opened || controller.mode!=="keyboard") return;
+        if(!opened || linear || circular || controller.mode!=="keyboard") return;
         const item=panel.controller.items[panel.controller.selected];
         const view=gridScroll.contentItem as Flickable;
         if(!item || !view) return;
@@ -84,23 +88,33 @@ PanelWindow {
     }
     Rectangle {
         id: surface
+        visible:!panel.circular
         width: panel.sideways ? panel.surfaceLength : panel.width
         height: panel.sideways ? panel.height : panel.surfaceLength
         x: panel.sideways ? panel.lengthOffset : panel.side==="right" ? width*(1-panel.reveal) : -width*(1-panel.reveal)
         y: !panel.sideways ? panel.lengthOffset : panel.side==="bottom" ? height*(1-panel.reveal) : -height*(1-panel.reveal)
-        color: Qt.rgba(panel.controller.background.r,panel.controller.background.g,panel.controller.background.b,panel.controller.surfaceOpacity)
+        color: panel.linear && panel.a.carouselBackground===false ? "transparent" : Qt.rgba(panel.controller.background.r,panel.controller.background.g,panel.controller.background.b,panel.controller.surfaceOpacity)
         radius: panel.controller.surfaceRadius
-        border.color: panel.controller.surfaceBorderColor; border.width: panel.controller.surfaceBorderWidth
+        border.color: panel.controller.surfaceBorderColor; border.width: panel.linear && panel.a.carouselBackground===false ? 0 : panel.controller.surfaceBorderWidth
         LauncherKeyScope {
             anchors.fill: parent
             focus: panel.opened && panel.controller.mode==="keyboard"
             onFocusChanged: { if(focus) forceActiveFocus(); }
-            onMoveRequested:(dx,dy)=>panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows)
+            onMoveRequested:(dx,dy)=>{if(panel.linear && linearLoader.item)(linearLoader.item as CarouselView).move(dx,dy);else panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows);}
             onLaunchRequested:forceNew=>panel.controller.launch(panel.controller.selected,forceNew)
             onPageRequested:delta=>panel.controller.nextPage(delta)
             onCloseRequested:panel.controller.close()
+            Loader {
+                id:linearLoader
+                anchors.fill:parent;anchors.margins:panel.pad
+                anchors.bottomMargin:panel.pad+(panel.sideways?0:panel.footer)
+                anchors.rightMargin:panel.pad+(panel.sideways?panel.footer:0)
+                active:panel.linear && panel.opened
+                sourceComponent:CarouselView {controller:panel.controller;sideways:panel.sideways}
+            }
             ScrollView {
                 id: gridScroll
+                visible:!panel.linear
                 anchors.fill: parent; anchors.margins: panel.pad
                 anchors.bottomMargin: panel.pad+(panel.sideways?0:panel.footer)
                 anchors.rightMargin: panel.pad+(panel.sideways?panel.footer:0)
@@ -114,7 +128,7 @@ PanelWindow {
                     Item {
                         implicitWidth: gridScroll.contentWidth; implicitHeight: panel.gridHeight
                         Repeater {
-                            model: panel.controller.visibleEntries
+                            model: panel.linear || panel.circular ? [] : panel.controller.visibleEntries
                             delegate: Item {
                                 id: cell
                                 required property var modelData
@@ -136,7 +150,7 @@ PanelWindow {
                             }
                         }
                         Repeater {
-                            model: panel.controller.separators.concat(GridLayout.automatic(panel.controller.separators,panel.a.columns||3,panel.a.rows||12,panel.sideways,panel.a))
+                            model: panel.linear || panel.circular ? [] : panel.controller.separators.concat(GridLayout.automatic(panel.controller.separators,panel.a.columns||3,panel.a.rows||12,panel.sideways,panel.a))
                             delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: gridScroll.contentWidth; pitch: panel.pitch; gap: panel.a.spacing||0; columns: panel.a.columns||3; rows: panel.a.rows||12; sideways: panel.sideways; blockSpacing: panel.blockSpacing; foregroundColor: panel.controller.foreground; themeColor: panel.controller.separatorForeground; layoutSeparators:panel.controller.separators }
                         }
                     }

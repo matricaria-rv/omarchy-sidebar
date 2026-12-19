@@ -362,3 +362,15 @@ UI поле доступне для desktop/command/folder. Підтримати
 для export/import warnings, не запускати при import. Source kind/desktopId/icon/
 windowClass/cell та running indicators не змінюються. Нове вікно залежить від
 підтримки програми та її explicit flags (приклад Chrome: --new-window).
+
+## Додаткові вимоги керування та каруселей — 2026-12-19
+
+- Shift+ЛКМ фіксується на press; arrows/WASD та Enter/Space еквівалентні.
+- Wheel X/Y/trackpad, без подвійної обробки diagonal; Shift — сторінки.
+- displayMode grid/linear/circular, спільна canonical конфігурація. Linear icon/row
+  centering; circular center300°/edge90°, selected hero/name. Finite/loop, radius,
+  iconSize/spacing/duration/background. Без втрати holes/headers/separators/groups.
+- Налаштування розділені на8 пунктів лівої навігації з єдиними формами й чернеткою.
+- Нові appearance-поля необов’язкові; JSON version1, grid default. Backup при save,
+  чинні keys/runtime/installer/async launch зберігаються.
+- Чесно розділяти Qt offscreen/pure geometry та live Layer Shell/input приймання.

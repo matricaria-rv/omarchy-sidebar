@@ -9,6 +9,7 @@ import "WindowMatch.js" as WindowMatch
 Item {
     id: panel
     required property var controller
+    property bool archiveOnly:false
     property bool active: false
     property bool dirty: false
     property bool busy: false
@@ -46,13 +47,14 @@ Item {
         ColumnLayout {
             id:body;width:pageScroll.availableWidth
     RowLayout {
+        visible:!panel.archiveOnly
         Button { text:"Оновити";enabled:!panel.busy;onClicked:panel.send("diagnostics",null) }
         Button { text:"Копіювати звіт";onClicked:Quickshell.clipboardText=panel.diagnosticText() }
         Button { text:"Перезапустити…";enabled:!panel.busy;onClicked:restartConfirm.open() }
         BusyIndicator { running:panel.busy;Layout.preferredWidth:28;Layout.preferredHeight:28 }
     }
     ScrollView {
-        id:infoScroll;Layout.fillWidth:true;Layout.preferredHeight:190;clip:true
+        id:infoScroll;visible:!panel.archiveOnly;Layout.fillWidth:true;Layout.preferredHeight:190;clip:true
         contentWidth:availableWidth
         TextArea {
             width:infoScroll.availableWidth;readOnly:true;wrapMode:TextEdit.WrapAnywhere;selectByMouse:true
@@ -68,7 +70,7 @@ Item {
         }
     }
     GroupBox {
-        id:backupGroup;title:"Переносна резервна копія";Layout.fillWidth:true
+        id:backupGroup;visible:panel.archiveOnly;title:"Переносна резервна копія";Layout.fillWidth:true
         label:Label{text:backupGroup.title;color:panel.controller.foreground}
         RowLayout {
             anchors.fill:parent
@@ -78,17 +80,19 @@ Item {
         }
     }
     RowLayout {
+        visible:!panel.archiveOnly
         Button { objectName:"testErrorButton";text:"Створити тестову помилку";onClicked:panel.testError(false) }
         Button { objectName:"longErrorButton";text:"Довге повідомлення";onClicked:panel.testError(true) }
         Button { objectName:"clearErrorsButton";text:"Очистити помилки";onClicked:panel.controller.clearErrors() }
     }
     RowLayout {
+        visible:!panel.archiveOnly
         Label { text:"Журнал (очищений)";color:panel.controller.foreground }
         ComboBox { id:level;model:["Усі","ERROR","WARN","INFO","DEBUG"] }
         Button { text:"Зберегти журнал…";enabled:!panel.busy;onClicked:logDialog.open() }
     }
     ScrollView {
-        id:logScroll;Layout.fillWidth:true;Layout.preferredHeight:180;Layout.minimumHeight:80;clip:true
+        id:logScroll;visible:!panel.archiveOnly;Layout.fillWidth:true;Layout.preferredHeight:180;Layout.minimumHeight:80;clip:true
         contentWidth:availableWidth
         TextArea {
             width:logScroll.availableWidth;readOnly:true;selectByMouse:true;wrapMode:TextEdit.WrapAnywhere
@@ -96,7 +100,7 @@ Item {
             text:(panel.report.logs||[]).filter(row=>level.currentIndex===0 || row.level===level.currentText).map(row=>row.text).join("\n")
         }
     }
-    Label { text:panel.report.logPolicy||"Журнал обмежений 128 KiB/500 записами; довільний текст, команди та stderr приховані.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
+    Label { visible:!panel.archiveOnly;text:panel.report.logPolicy||"Журнал обмежений 128 KiB/500 записами; довільний текст, команди та stderr приховані.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
         }
     }
     Dialogs.FileDialog { id:exportDialog;title:"Експортувати збережену конфігурацію";fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"zip";nameFilters:["ZIP (*.zip)"];onAccepted:{panel.exportPath=selectedFile.toString();if(panel.controller.config.pages.some(p=>p.items.some(i=>WindowMatch.hasCustomCommand(i)))) exportConfirm.open();else panel.send("archive-export",{path:panel.exportPath,includeCommands:false});} }

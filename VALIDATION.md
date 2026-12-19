@@ -1,5 +1,35 @@
 # Перевірки Omarchy Sidebar
 
+## Каруселі та керування — 2026-12-19
+
+- `scripts/check.sh`: **140 Python-тестів**, Bash/Python syntax, Node navigation,
+  GridLayout/v05/v051 та нові **960** sparse icon/row layouts пройшли. Строгий
+  qmllint пройшов; лише Info про динамічний PanelWindow backend (дві поверхні).
+- Нові Python-тести: read-only load старого JSON із default grid, перемикання
+  grid/linear/circular без змін pages/behavior, save/load/backup, enum/range/type
+  відмови без запису, ZIP roundtrip нових параметрів і незмінних shortcuts.
+- `launch-input-smoke`: реальні QtTest Shift press → release без Shift → click,
+  наступний plain click без витоку latch; WASD, Space/Shift Space і попередні
+  Enter/numpad/mouse маршрути. Жодної справжньої програми не запускалося.
+- `carousel-smoke`: X/Y wheel, Shift pages, finite/loop end, animated centering,
+  icon/row units, horizontal side,5 circular positions, hero/selected identity,
+  click/repeat dispatch, empty page й незмінність source items/separators.
+  Виявлений QV4 flatMap TypeError виправлено через reduce/concat.
+- `settings-smoke` відвідав усі8 секцій без зміни чернетки. Пройшли editor-input
+  (із новим розташуванням кнопки перегородки), Icon Picker, errors, v05, v051,
+  backend bridge4 variants та session recovery/circuit/hidden probes.
+- У фінальних probe logs немає Binding loop, ReferenceError, TypeError або
+  Unable to assign. Headless IPC/masks та відсутні системні іконки лишаються
+  очікуваними обмеженнями. Тестовий локальний PNG кругової каруселі візуально
+  оглянуто: центральна назва/збільшена іконка та header видимі; довгі заголовки
+  скорочуються у slot і мають tooltip. PNG містить тільки fixture, не входить у Git.
+- Реальний config, інтеграція Hyprland та service не редагувалися; встановлювач
+  не змінено. Тести idempotent reinstall і timeout regression лишилися у check.sh.
+- **Живий Hyprland не тестувався**: фізичний Shift+ЛКМ, layers/input regions,
+  compositor focus, reserved panels, scaling/multi-monitor, trackpad comfort та
+  тривалий idle потребують CAROUSEL_TESTING.md. Offscreen перевірки не доводять
+  фактичне створення нового вікна Chrome (для цього потрібна repeatCommand).
+
 ## Shift-запуск — 2026-12-07 (виправлення v0.5.1)
 
 - `scripts/check.sh`: **137 Python-тестів**, Node navigation/layout/v05/v051,

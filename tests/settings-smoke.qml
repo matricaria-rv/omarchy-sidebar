@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import QtTest
 import "../qml"
 
 ShellRoot {
@@ -14,6 +15,7 @@ ShellRoot {
         property string error: ""
         property string saveStatus: ""
         property int closeCount: 0
+        function request(action,value){return true;}
         function close() { closeCount++; }
         function save(value) {}
     }
@@ -27,6 +29,8 @@ ShellRoot {
         for (const child of (item.children || [])) { const match = findEditor(child); if (match) return match; }
         return null;
     }
+    TestCase {id:driver;when:false}
+    function find(item,name){if(item.objectName===name)return item;for(const child of(item.children||[])){const result=find(child,name);if(result)return result;}return null;}
     Timer {
         running: true; interval: 100
         onTriggered: {
@@ -102,6 +106,9 @@ ShellRoot {
             settings.cell = 5;
             settings.addFolder(false);
             if (settings.cell === 5 || settings.itemAt(5).name !== "Нова назва" || settings.itemAt(settings.cell).kind !== "folder") throw new Error("new folder replaced occupied cell");
+            const nav=test.find(settings.contentItem,"mainTabs"),before=JSON.stringify(settings.draft);
+            if(nav.count!==8)throw new Error("expected eight settings sections");
+            for(let i=0;i<8;i++){nav.currentIndex=i;driver.wait(20);if(JSON.stringify(settings.draft)!==before)throw new Error("navigation changed draft");}
             console.log("SETTINGS_SMOKE_OK");
             Qt.quit();
         }

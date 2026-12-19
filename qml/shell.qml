@@ -128,5 +128,9 @@ ShellRoot {
         model: Quickshell.screens
         delegate: Sidebar { required property var modelData; screen: modelData; controller: app }
     }
+    Variants {
+        model: Quickshell.screens
+        delegate: CircularPanel {required property var modelData;screen:modelData;controller:app}
+    }
     Settings { id: settingsWindow; controller: app; iconRoot: app.iconRoot; separatorForeground: app.separatorForeground; themeKey: JSON.stringify(app.theme) }
 }

@@ -1,5 +1,15 @@
 # Історія змін
 
+## Невипущене оновлення — 2026-12-19
+
+- Shift+ЛКМ зберігає модифікатор на press до click; додано debug input trace.
+- WASD, пробіл, дві осі wheel/trackpad з єдиним dominant-axis dispatch.
+- Лінійна icon/row та кругова300°/90° каруселі у5 положеннях, finite/loop,
+  центрування, збільшений selected icon/name, власні geometry/animation/background.
+- Канонічні сторінки/комірки/декорації збережені; каруселі — похідна проєкція.
+- Вісім розділів лівого меню, один редактор і один механізм ZIP/diagnostics.
+- Additive schema1 defaults/validation, тести roundtrip/архіву та Qt input/projection.
+
 ## Невипущені виправлення — 2026-12-07
 
 - Shift+клік/Return/Numpad Enter завжди обходить native focus, також у legacy focus mode.

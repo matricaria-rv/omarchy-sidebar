@@ -93,7 +93,7 @@ ShellRoot {
                 fakeController.accent="#44aadd";test.check(runningMark.color.toString()==="#44aadd" && line.color.toString()==="#44aadd","theme accent not reactive");
                 test.check(runningMark.width===48 && runningMark.height===48,"running indicator defaults wrong");
                 const changed=JSON.parse(JSON.stringify(fakeController.config));changed.pages[0].items.reverse();fakeController.config=changed;
-                test.find(settings.contentItem,"mainTabs").currentIndex=3;
+                test.find(settings.contentItem,"mainTabs").currentIndex=7;
             }else if(test.stage===3){
                 test.check(state.page.items[state.selected].row===4 && state.selected===0,"selection did not follow its canonical cell after model reorder: "+state.selected+" "+JSON.stringify(state.selections)+" "+JSON.stringify(state.page.items));
                 test.check(fakeManager.refreshes===1,"event refresh not coalesced");

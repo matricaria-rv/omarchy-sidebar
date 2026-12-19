@@ -26,7 +26,7 @@ FloatingWindow {
     property var iconTarget: null
     property alias iconPicker: picker
     readonly property var separators: revision >= 0 && draftPage ? (draftPage.separators || []).slice() : []
-    readonly property var editingEntry: selectedSeparatorId ? separatorById(selectedSeparatorId) : itemAt(cell, revision)
+    readonly property var editingEntry: selectedSeparatorId ? separatorById(selectedSeparatorId) : tabs.currentIndex===2 ? null : itemAt(cell, revision)
     readonly property bool saving: controller.saveStatus === "Збереження…"
     function acceptSaved(config) {
         draft = normalizedDraft(config);
@@ -140,8 +140,8 @@ FloatingWindow {
     }
     function newSeparatorId() { return "sep-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2); }
     function separatorById(id) { return revision >= 0 && draftPage ? (draftPage.separators || []).find(entry => entry.id === id) || null : null; }
-    function selectCell(index) { cell = index; selectedSeparatorId = ""; leftTabs.currentIndex = 1; }
-    function selectSeparator(id) { if (separatorById(id)) { selectedSeparatorId = id; leftTabs.currentIndex = 1; } }
+    function selectCell(index) { tabs.currentIndex=1; cell = index; selectedSeparatorId = ""; leftTabs.currentIndex = 1; }
+    function selectSeparator(id) { if (separatorById(id)) { tabs.currentIndex=2; selectedSeparatorId = id; leftTabs.currentIndex = 1; } }
     function addSeparator() {
         if (placing) { cancelPlacement(); return; }
         if (!draft || draft.appearance.rows < 2) { controller.error = "Для розміщення перегородки потрібно щонайменше два ряди."; return; }
@@ -193,28 +193,36 @@ FloatingWindow {
     }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 16
-        PageManager { Layout.fillWidth:true;editor:window;enabled:!!window.draft && !window.saving }
-        TabBar {
-            id: tabs; objectName:"mainTabs"; Layout.fillWidth: true
-            TabButton { text: "Програми" }
-            TabButton { text: "Зовнішній вигляд" }
-            TabButton { text: "Поведінка" }
-            TabButton { text: "Діагностика" }
-        }
-        StackLayout {
-            enabled: !window.saving && !picker.visible
-            currentIndex: tabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
+        RowLayout {
+            Layout.fillWidth:true;Layout.fillHeight:true;spacing:12
+            ListView {
+                id:tabs;objectName:"mainTabs";Layout.preferredWidth:190;Layout.fillHeight:true
+                clip:true;currentIndex:1;spacing:4
+                model:["Загальні","Програми та комірки","Групи та перегородки","Зовнішній вигляд","Каруселі","Керування та гарячі клавіші","Імпорт та експорт","Діагностика"]
+                delegate:ItemDelegate {
+                    id:navDelegate
+                    required property int index
+                    required property string modelData
+                    width:ListView.view.width;text:modelData;highlighted:tabs.currentIndex===index
+                    contentItem:Label{text:navDelegate.text;wrapMode:Text.WordWrap;color:window.controller.foreground}
+                    onClicked:{tabs.currentIndex=index;if(index===2){leftTabs.currentIndex=1;}window.cancelPlacement();}
+                }
+            }
+            StackLayout {
+                enabled:!window.saving && !picker.visible
+                currentIndex:[4,0,0,1,5,2,3,3][tabs.currentIndex]
+                Layout.fillWidth:true;Layout.fillHeight:true
             SplitView {
                 orientation: Qt.Horizontal
                 ColumnLayout {
                     SplitView.preferredWidth: 360; SplitView.minimumWidth: 260
                     TabBar {
-                        id: leftTabs; Layout.fillWidth: true
+                        id: leftTabs; Layout.fillWidth: true;visible:tabs.currentIndex===1
                         TabButton { text: "Програми" }
                         TabButton { text: "Властивості" }
                     }
                     StackLayout {
-                        currentIndex: leftTabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
+                        currentIndex: tabs.currentIndex===2?1:leftTabs.currentIndex; Layout.fillWidth: true; Layout.fillHeight: true
                         ColumnLayout {
                             Layout.fillWidth: true; Layout.fillHeight: true
                             TextField { id: search; Layout.fillWidth: true; placeholderText: "Пошук програм…" }
@@ -258,20 +266,21 @@ FloatingWindow {
                                 ComboBox {
                                     Layout.fillWidth: true
                                     textRole: "label"; valueRole: "id"
-                                    model: [{id:"", label:"Іконка у клітинці"}].concat(window.separators.map((entry,index) => ({id:entry.id,label:"Перегородка " + (index+1)})))
-                                    currentIndex: Math.max(0, window.separators.findIndex(entry => entry.id === window.selectedSeparatorId) + 1)
+                                    model: (tabs.currentIndex===2?[]:[{id:"", label:"Іконка у клітинці"}]).concat(window.separators.map((entry,index) => ({id:entry.id,label:"Перегородка " + (index+1)})))
+                                    currentIndex: Math.max(0, window.separators.findIndex(entry => entry.id === window.selectedSeparatorId) + (tabs.currentIndex===2?0:1))
                                     onActivated: { if (currentValue) window.selectSeparator(currentValue); else window.selectCell(window.cell); }
                                 }
                                 Label { visible: !window.editingEntry; text: "Виберіть ярлик або перегородку у сітці."; wrapMode: Text.WordWrap; Layout.fillWidth: true; color: window.controller.foreground }
                                 ItemEditor {
                                     id: propertyEditor; objectName: "itemEditor"
-                                    visible: !!window.editingEntry; Layout.fillWidth: true
+                                    visible: !!window.editingEntry && (tabs.currentIndex!==2 || !!window.selectedSeparatorId); Layout.fillWidth: true
                                     entry: window.editingEntry; foreground: window.controller.foreground; accent: window.controller.accent
                                     separatorForeground: window.separatorForeground
                                     iconRoot: window.iconRoot; revision: window.revision
                                     onChanged: window.revision++
                                     onPickIconRequested: { window.iconTarget = window.editingEntry; picker.openFor(window.iconTarget); }
                                 }
+                                GroupSettings {editor:window;visible:tabs.currentIndex===2;Layout.fillWidth:true}
                                 Button { visible: !!window.selectedSeparatorId; text: "Перемістити між рядами"; onClicked: window.beginMove(window.selectedSeparatorId) }
                                 Button { text: "Видалити"; enabled: !!window.editingEntry; onClicked: window.removeSelected() }
                                 ComboBox {
@@ -290,18 +299,24 @@ FloatingWindow {
                 }
                 ColumnLayout {
                     SplitView.fillWidth: true; SplitView.minimumWidth: 180
+                    ComboBox {
+                        Layout.fillWidth:true;textRole:"name";valueRole:"id"
+                        model:window.revision>=0 && window.draft?window.draft.pages.map(p=>({id:p.id,name:Pages.name(p)})):[]
+                        currentIndex:window.draft?Math.max(0,window.draft.pages.findIndex(p=>p.id===window.editPageId)):0
+                        onActivated:window.selectDraftPage(currentValue)
+                    }
                     RowLayout {
-                        Button { text: "+ Папка"; onClicked: window.addFolder() }
-                        Button { objectName: "separatorPlacementButton"; text: window.placing ? "Скасувати (Esc)" : "+ Перегородка"; onClicked: window.addSeparator() }
+                        Button { visible:tabs.currentIndex===1;text: "+ Папка"; onClicked: window.addFolder() }
+                        Button { visible:tabs.currentIndex===2;objectName: "separatorPlacementButton"; text: window.placing ? "Скасувати (Esc)" : "+ Перегородка"; onClicked: window.addSeparator() }
                     }
                     Label { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: window.controller.foreground; text: window.placing ? "Оберіть проміжок між рядами. ЛКМ — підтвердити; Esc — скасувати." : "Перетягніть програму. Перегородка: ЛКМ — властивості, ПКМ — меню." }
                     GridEditor { id: gridCanvas; objectName: "gridEditor"; Layout.fillWidth: true; Layout.fillHeight: true; editor: window }
                 }
             }
             ScrollView {
-                clip: true
+                id:appearanceScroll;clip:true;contentWidth:availableWidth
                 ColumnLayout {
-                    width: window.width - 60
+                    width:appearanceScroll.availableWidth
                     Label { text: "Розташування та довжина"; color: window.controller.foreground }
                     Repeater {
                         model: [{key:"side",label:"Сторона",values:["right","left","top","bottom"],labels:["Праворуч","Ліворуч","Зверху","Знизу"]},
@@ -321,10 +336,7 @@ FloatingWindow {
                     Repeater {
                         model: [{key:"lengthPercent",label:"Власна довжина, %",min:1,max:100,scale:1,defaultValue:70},
                                 {key:"blockSpacing",label:"Відстань між блоками, px",min:0,max:128,scale:1,defaultValue:48},
-                                {key:"borderWidth",label:"Зовнішня рамка, px",min:0,max:8,scale:1,defaultValue:1},
-                                {key:"autoSeparatorLength",label:"Автолінії: довжина, %",min:1,max:100,scale:1,defaultValue:70},
-                                {key:"autoSeparatorThickness",label:"Автолінії: товщина, px",min:1,max:16,scale:1,defaultValue:1},
-                                {key:"autoSeparatorOpacity",label:"Автолінії: прозорість, %",min:0,max:100,scale:100,defaultValue:0.4}]
+                                {key:"borderWidth",label:"Зовнішня рамка, px",min:0,max:8,scale:1,defaultValue:1}]
                         delegate: RowLayout {
                             id: setting
                             required property var modelData
@@ -332,8 +344,6 @@ FloatingWindow {
                             WheelSpinBox { from: setting.modelData.min; to: setting.modelData.max; editable: true; value: window.revision >= 0 && window.draft ? Math.round((window.draft.appearance[setting.modelData.key] === undefined ? setting.modelData.defaultValue : window.draft.appearance[setting.modelData.key])*setting.modelData.scale) : 0; onValueModified: { window.draft.appearance[setting.modelData.key]=value/setting.modelData.scale; window.revision++; } }
                         }
                     }
-                    CheckBox { text: "Автоматичні перегородки між блоками"; checked: window.draft ? window.draft.appearance.autoSeparators !== false : true; onToggled: { window.draft.appearance.autoSeparators=checked; window.revision++; } }
-                    TextField { Layout.fillWidth: true; placeholderText: "Колір автоліній #rrggbb; порожній = accent"; text: window.draft ? window.draft.appearance.autoSeparatorColor || "" : ""; onTextEdited: { window.draft.appearance.autoSeparatorColor=text; window.revision++; } }
                     MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; page: window.draftPage; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
                     CheckBox {text:"Показувати зовнішню рамку";checked:window.revision>=0 && window.draft ? window.draft.appearance.borderVisible!==false : true;onToggled:{window.draft.appearance.borderVisible=checked;window.revision++;}}
                     TextField {Layout.fillWidth:true;placeholderText:"Колір рамки #rrggbb; порожній = foreground";text:window.draft ? window.draft.appearance.borderColor||"" : "";onTextEdited:{window.draft.appearance.borderColor=text;window.revision++;}}
@@ -370,9 +380,9 @@ FloatingWindow {
                 }
             }
             ScrollView {
-                clip: true
+                id:behaviorScroll;clip:true;contentWidth:availableWidth
                 ColumnLayout {
-                    width: window.width - 60
+                    width:behaviorScroll.availableWidth
                     Repeater {
                         model: [{key:"toggleKey",label:"Відкрити / закрити"},{key:"settingsKey",label:"Налаштування"}]
                         delegate: RowLayout {
@@ -398,6 +408,16 @@ FloatingWindow {
                             WheelSpinBox { from: formRow4.modelData.min; to: formRow4.modelData.max; editable: true; value: window.draft ? window.draft.behavior[formRow4.modelData.key] : from; onValueModified: {window.draft.behavior[formRow4.modelData.key] = value;window.revision++;} }
                         }
                     }
+                    CheckBox { text: "Зона активації відповідає компактній панелі"; checked: window.draft ? window.draft.behavior.activationFollowsPanel !== false : true; onToggled: {window.draft.behavior.activationFollowsPanel=checked;window.revision++;} }
+                }
+            }
+            Diagnostics { objectName:"diagnosticsPanel"; controller:window.controller;archiveOnly:tabs.currentIndex===6;active:window.visible && tabs.currentIndex===7;dirty:window.dirty }
+            ScrollView {
+                id:generalScroll;clip:true;contentWidth:availableWidth
+                ColumnLayout {
+                    width:generalScroll.availableWidth
+                    Label {text:"Загальні";font.bold:true;color:window.controller.foreground}
+                    PageManager {Layout.fillWidth:true;editor:window;enabled:!!window.draft && !window.saving}
                     RowLayout {
                         Label { text: "Помилки"; color: window.controller.foreground; Layout.preferredWidth: 250 }
                         ComboBox { model: ["Компактний індикатор","Повне повідомлення","Тільки журнал"]; currentIndex: window.draft ? Math.max(0,["indicator","full","log"].indexOf(window.draft.behavior.errorMode)) : 0; onActivated: {window.draft.behavior.errorMode=["indicator","full","log"][currentIndex];window.revision++;} }
@@ -406,12 +426,13 @@ FloatingWindow {
                         Label {text:"Відкриті програми";color:window.controller.foreground;Layout.preferredWidth:250}
                         ComboBox {Layout.fillWidth:true;model:["Завжди запускати","Активувати вікно","Активувати; Shift — повторний запуск"];currentIndex:window.draft ? Math.max(0,["always","focus","focus-shift"].indexOf(window.draft.behavior.launchMode||"focus-shift")) : 2;onActivated:{window.draft.behavior.launchMode=["always","focus","focus-shift"][currentIndex];window.revision++;}}
                     }
-                    CheckBox { text: "Зона активації відповідає компактній панелі"; checked: window.draft ? window.draft.behavior.activationFollowsPanel !== false : true; onToggled: {window.draft.behavior.activationFollowsPanel=checked;window.revision++;} }
                     CheckBox { text: "Автозапуск"; checked: window.draft ? window.draft.behavior.autostart : true; onToggled: {window.draft.behavior.autostart=checked;window.revision++;} }
                     CheckBox { text: "Блокувати у повноекранному режимі"; checked: window.draft ? window.draft.behavior.blockFullscreen : true; onToggled: {window.draft.behavior.blockFullscreen=checked;window.revision++;} }
                 }
             }
-            Diagnostics { objectName:"diagnosticsPanel"; controller:window.controller;active:window.visible && tabs.currentIndex===3;dirty:window.dirty }
+            CarouselSettings {editor:window}
+            }
+
         }
         Label { text: window.controller.error || window.controller.saveStatus; visible: text !== ""; color: window.controller.error ? "#ff7777" : window.controller.foreground; textFormat:Text.PlainText;maximumLineCount:2;elide:Text.ElideRight;wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {

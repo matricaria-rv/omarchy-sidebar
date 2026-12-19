@@ -68,6 +68,19 @@ ShellRoot {
                 driver.keyClick(Qt.Key_Left,Qt.NoModifier,1);driver.keyClick(Qt.Key_PageDown,Qt.NoModifier,1);driver.keyClick(Qt.Key_Escape,Qt.NoModifier,1);
                 probe.check(probe.navigation===1 && probe.pages===1 && probe.closed===1,"navigation keys regressed");
                 probe.check(probe.shortcut.kind==="desktop" && probe.shortcut.row===5 && probe.shortcut.column===2 && probe.running()===1,"repeat launch changed pin identity, coordinates or running state");
+                const count=probe.requests.length;
+                driver.mousePress(hit,30,30,Qt.LeftButton,Qt.ShiftModifier,1);
+                driver.mouseRelease(hit,30,30,Qt.LeftButton,Qt.NoModifier,1);
+                probe.check(probe.requests.length===count+1 && probe.flags[probe.flags.length-1]===true,"released Shift before button lost repeat intent");
+                driver.mouseClick(hit,30,30,Qt.LeftButton,Qt.NoModifier,1);
+                probe.check(probe.flags[probe.flags.length-1]===false,"Shift latch leaked into next click");
+                inputScope.forceActiveFocus();
+                for(const key of [Qt.Key_W,Qt.Key_A,Qt.Key_S,Qt.Key_D])driver.keyClick(key,Qt.NoModifier,1);
+                probe.check(probe.navigation===5,"WASD did not navigate");
+                const focused=probe.focused;driver.keyClick(Qt.Key_Space,Qt.NoModifier,1);
+                probe.check(probe.focused===focused+1,"Space did not launch/focus");
+                driver.keyClick(Qt.Key_Space,Qt.ShiftModifier,1);
+                probe.check(probe.flags[probe.flags.length-1]===true,"Shift Space lost repeat flag");
                 console.log("SHIFT_LAUNCH_SMOKE_OK");Qt.quit();
             }
             probe.stage++;

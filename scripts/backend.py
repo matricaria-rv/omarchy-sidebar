@@ -29,6 +29,7 @@ ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
+    'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
     'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
     'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,'borderVisible':True,'borderColor':'',
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
@@ -57,6 +58,7 @@ def validate(value):
               'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000),
               'borderWidth':(0,8),'lengthPercent':(1,100),'autoSeparatorLength':(1,100),
               'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1),'blockSpacing':(0,128),
+              'carouselRadius':(80,600),'carouselIconSize':(16,128),'carouselSpacing':(0,128),'carouselDuration':(0,2000),
               'runningLength':(1,100),'runningThickness':(1,8),'runningOpacity':(0,1)}
     for group in ('appearance', 'behavior'):
         for key, val in result[group].items():
@@ -70,7 +72,7 @@ def validate(value):
         if not isinstance(result['appearance'][key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', result['appearance'][key]):
             raise ValueError(f'Invalid color: {key}')
     b = result['behavior']
-    for group,key,values in (('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
+    for group,key,values in (('appearance','displayMode',('grid','linear','circular')),('appearance','carouselUnit',('icon','row')),('appearance','circularPosition',('center','right','left','top','bottom')),('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
                              ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log')),('behavior','launchMode',('always','focus','focus-shift'))):
         if result[group][key] not in values: raise ValueError('Invalid '+key)
     for key in ('autoSeparatorColor','runningColor','borderColor'):
@@ -79,7 +81,7 @@ def validate(value):
     if result['appearance']['runningAutoColor'] is False and not result['appearance']['runningColor']: raise ValueError('Вкажіть ручний колір індикатора #rrggbb.')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
+    for key in ('carouselLoop','carouselBackground','autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('autostart', 'blockFullscreen','activationFollowsPanel','rememberPage'):

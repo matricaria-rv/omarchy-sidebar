@@ -158,3 +158,13 @@ IPC settings має підтверджувати показ і фокус точ
 - Repeat overrides також є custom commands для ZIP consent/import warnings.
 - Після змін input/router виконувати `scripts/smoke-settings.sh launch-input-smoke`:
   це production mouse/key components із справжніми QtTest Shift events.
+
+## Інваріанти каруселей
+
+- CarouselLayout.js є presentation-only; не компактувати holes або canonical rows.
+- Не використовуйте Array.flatMap у production QML JS: локальний QV4 його не підтримує.
+- Shift latch скидається після click/cancel, не після release; regression має early
+  Shift release та наступний plain click. Mouse/key route використовують один launch.
+- CircularPanel не повинен створювати другий keyboard grab поруч із Sidebar.
+- Перевіряти tests/carousel.cjs, test_carousel.py та carousel-smoke; navigation/menu
+  tests мають враховувати8 розділів. Повне live приймання — CAROUSEL_TESTING.md.
