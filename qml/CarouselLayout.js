@@ -33,7 +33,7 @@ function step(slots,current,delta,loop) {
     return candidates[loop ? (next+candidates.length)%candidates.length : Math.max(0,Math.min(candidates.length-1,next))];
 }
 function arc(position) {
-    return position==="right" ? {center:180,sweep:90} : position==="left" ? {center:0,sweep:90} : position==="top" ? {center:90,sweep:90} : position==="bottom" ? {center:270,sweep:90} : {center:270,sweep:300};
+    return position==="right" ? {center:180,sweep:180} : position==="left" ? {center:0,sweep:180} : position==="top" ? {center:90,sweep:180} : position==="bottom" ? {center:270,sweep:180} : {center:270,sweep:300};
 }
 function orbit(position,width,height,radius,hero,padding) {
     const x=position==="right" ? width-padding-hero/2 : position==="left" ? padding+hero/2 : width/2;

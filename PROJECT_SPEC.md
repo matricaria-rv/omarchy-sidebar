@@ -42,14 +42,14 @@ GLib/GIO, Qt Quick Controls, Quickshell. Робота без root; привіл�
 |---|---|
 | Відкрити/закрити | Super+Alt+Z |
 | Налаштування | Super+Alt+F10 |
-| Вибір | Стрілки |
-| Запуск | Enter |
+| Вибір | Стрілки / WASD |
+| Запуск | Enter / пробіл |
 | Закрити | Esc |
 
-Мишаче відкриття: keyboardFocus=None, автоматичне приховування після виходу курсора.
-Клавіатурне: keyboardFocus=Exclusive лише на час відкриття, залишається відкритим до
-запуску, Esc або повторної комбінації. Перехід із мишачого режиму клавіатурою
-переводить панель у клавіатурний режим. Порожні клітинки пропускаються.
+Єдине відкриття: keyboardFocus=Exclusive незалежно від джерела. Мишка, обидві осі
+wheel і клавіатура працюють одночасно; розділення input modes немає. Pointer exit
+запускає hideDelay, handled key його скасовує. Launch/Esc/toggle закривають.
+Порожні клітинки пропускаються.
 Стрілки віддають перевагу тому самому рядку/стовпчику, далі найближчому в напрямку;
 при відсутності кандидата вибір не змінюється. Циклічного переходу немає.
 Перед інтеграцією потрібно перевірити фактичні прив’язки Hyprland. Конфлікти
@@ -368,9 +368,21 @@ windowClass/cell та running indicators не змінюються. Нове в�
 - Shift+ЛКМ фіксується на press; arrows/WASD та Enter/Space еквівалентні.
 - Wheel X/Y/trackpad, без подвійної обробки diagonal; Shift — сторінки.
 - displayMode grid/linear/circular, спільна canonical конфігурація. Linear icon/row
-  centering; circular center300°/edge90°, selected hero/name. Finite/loop, radius,
+  centering; circular center300°/edge180°, selected hero/name. Finite/loop, radius,
   iconSize/spacing/duration/background. Без втрати holes/headers/separators/groups.
 - Налаштування розділені на8 пунктів лівої навігації з єдиними формами й чернеткою.
 - Нові appearance-поля необов’язкові; JSON version1, grid default. Backup при save,
   чинні keys/runtime/installer/async launch зберігаються.
 - Чесно розділяти Qt offscreen/pure geometry та live Layer Shell/input приймання.
+
+## Коригуюче оновлення — 2026-12-19
+
+- Один lifecycle hidden/open, одночасні input devices у всіх представленнях.
+- Круглий фон disc/ring, transparent exterior і native ellipse/ring input region.
+  Кардинальні дуги180°, center300°. Радіальні separator разом із групами, upright
+  text, optional rotating app icons (defaultfalse).
+- Optional appearance.decorations та per-item overrides: hover/selection/running/
+  center SVG/PNG, scale/opacity/offset/rotation/colorMode/spin/spinSpeed. Незмінний
+  customIcon; locally enabled override > global, absent inherits, empty is standard.
+- Assets зберігаються у ROOT/icons і portable ZIP; validation/path bounds/rollback,
+  backup/save та reinstall зберігають data/keys/coordinates. Hidden spin stopped.

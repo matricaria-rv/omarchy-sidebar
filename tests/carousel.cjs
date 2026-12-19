@@ -15,7 +15,7 @@ for(let columns=1;columns<=12;columns++)for(let rows=1;rows<=40;rows++){
     }
 }
 for(const position of ['center','left','right','top','bottom']){
-    assert.equal(c.arc(position).sweep,position==='center'?300:90);
+    assert.equal(c.arc(position).sweep,position==='center'?300:180);
     for(const [w,h] of [[700,600],[1920,1080],[300,240]]){
         const orbit=c.orbit(position,w,h,180,64,36);
         assert(orbit.radius>0);assert(orbit.x>=0&&orbit.x<=w);assert(orbit.y>=0&&orbit.y<=h);

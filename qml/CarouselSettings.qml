@@ -13,13 +13,14 @@ ScrollView {
         width:settings.availableWidth
         Label {text:"Представлення панелі";font.bold:true;color:settings.editor.controller.foreground}
         Repeater {
-            model:[{key:"displayMode",label:"Режим",values:["grid","linear","circular"],labels:["Вільна сітка","Лінійна карусель","Кругова карусель"]},{key:"carouselUnit",label:"Центрувати в лінійній",values:["icon","row"],labels:["Іконку","Ряд"]},{key:"circularPosition",label:"Положення кругової",values:["center","left","right","top","bottom"],labels:["По центру (300°)","Ліворуч (90°)","Праворуч (90°)","Зверху (90°)","Знизу (90°)"]}]
+            model:[{key:"displayMode",label:"Режим",values:["grid","linear","circular"],labels:["Вільна сітка","Лінійна карусель","Кругова карусель"]},{key:"circularBackgroundShape",label:"Круглий фон",values:["disc","ring"],labels:["Суцільне коло","Кільце"]},{key:"carouselUnit",label:"Центрувати в лінійній",values:["icon","row"],labels:["Іконку","Ряд"]},{key:"circularPosition",label:"Положення кругової",values:["center","left","right","top","bottom"],labels:["По центру (300°)","Ліворуч (180°)","Праворуч (180°)","Зверху (180°)","Знизу (180°)"]}]
             delegate:RowLayout {
                 id:option;required property var modelData
                 Label {text:option.modelData.label;color:settings.editor.controller.foreground;Layout.preferredWidth:200}
                 ComboBox {Layout.fillWidth:true;model:option.modelData.labels;currentIndex:Math.max(0,option.modelData.values.indexOf(settings.value(option.modelData.key,option.modelData.values[0])));onActivated:settings.update(option.modelData.key,option.modelData.values[currentIndex])}
             }
         }
+        CheckBox {text:"Обертати самі іконки на дузі";checked:settings.value("carouselRotateIcons",false);onToggled:settings.update("carouselRotateIcons",checked)}
         CheckBox {text:"Закільцьоване прокручування";checked:settings.value("carouselLoop",false);onToggled:settings.update("carouselLoop",checked)}
         CheckBox {text:"Показувати фон каруселі";checked:settings.value("carouselBackground",true);onToggled:settings.update("carouselBackground",checked)}
         Repeater {

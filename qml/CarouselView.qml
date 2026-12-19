@@ -20,7 +20,7 @@ Item {
     readonly property string position:a.circularPosition||"center"
     readonly property var arc:Carousel.arc(position)
     readonly property real heroSize:iconSize*1.35
-    readonly property var orbit:Carousel.orbit(position,width,height,a.carouselRadius||180,heroSize,iconSize/2+12)
+    readonly property var orbit:Carousel.orbit(position,width,height,a.carouselRadius||180,heroSize,iconSize*Math.SQRT1_2+12)
     readonly property real angleStep:Math.max(1,2*Math.asin(Math.min(1,pitch/(2*Math.max(1,orbit.radius))))*180/Math.PI)
     readonly property var slots:Carousel.slots(controller.items,controller.separators.concat(GridLayout.automatic(controller.separators,a.columns||3,a.rows||12,false,a)),a.columns||3,a.rows||12,rowUnit?"row":"icon")
     readonly property int selectedSlot:Carousel.slotFor(slots,controller.selected)
@@ -28,6 +28,8 @@ Item {
     property bool initialized:false
     property int shownSlot:-1
     readonly property var selectedEntry:controller.items[controller.selected]||null
+    readonly property real outerRadius:orbit.radius+iconSize*Math.SQRT1_2+6
+    readonly property real innerRadius:Math.max(heroSize*0.8,orbit.radius-iconSize*Math.SQRT1_2-6)
     signal hoveredChanged(bool hovered)
     clip:true
     function unavailable(entry){return !!entry && !!controller.isUnavailable && controller.isUnavailable(entry);}
@@ -51,6 +53,13 @@ Item {
     Component.onCompleted:sync()
     Behavior on cursor {enabled:view.initialized;NumberAnimation{duration:view.duration;easing.type:Easing.OutCubic}}
     CarouselWheelHandler {onStepped:delta=>view.step(delta);onPageStep:delta=>view.controller.nextPage(delta)}
+    CircularBackdrop {
+        anchors.fill:parent;visible:view.circular && view.a.carouselBackground!==false
+        orbit:view.orbit;outerRadius:view.outerRadius;innerRadius:view.innerRadius
+        ring:view.a.circularBackgroundShape==="ring"
+        fillColor:Qt.rgba(view.controller.background.r,view.controller.background.g,view.controller.background.b,view.controller.surfaceOpacity===undefined?0.95:view.controller.surfaceOpacity)
+        borderColor:view.a.borderColor||view.controller.foreground;borderWidth:view.a.borderVisible===false?0:view.a.borderWidth===undefined?1:view.a.borderWidth
+    }
     Repeater {
         model:view.slots
         delegate:Loader {
@@ -79,15 +88,20 @@ Item {
                         x:view.rowUnit && !view.sideways ? (slot.width-(view.a.columns||3)*view.cellPitch+view.gap)/2+index*view.cellPitch:0
                         y:view.rowUnit && view.sideways ? (slot.height-(view.a.columns||3)*view.cellPitch+view.gap)/2+index*view.cellPitch:0
                         visible:!!modelData.entry
-                        RunningIndicator {anchors.fill:parent;iconSize:cell.width;appearance:view.a;themeAccent:view.controller.accent;running:!!cell.modelData.entry && view.a.showRunning!==false && view.controller.isRunning(cell.modelData.entry);hovered:hit.containsMouse;selected:view.controller.selected===cell.modelData.sourceIndex}
-                        AppIcon {anchors.fill:parent;anchors.margins:2;entry:cell.modelData.entry;iconRoot:view.controller.iconRoot}
+                        RunningIndicator {anchors.fill:parent;iconSize:cell.width;appearance:view.a;themeAccent:view.controller.accent;entry:cell.modelData.entry;iconRoot:view.controller.iconRoot;running:!!cell.modelData.entry && view.a.showRunning!==false && view.controller.isRunning(cell.modelData.entry);hovered:hit.containsMouse;selected:view.controller.selected===cell.modelData.sourceIndex}
+                        AppIcon {anchors.fill:parent;anchors.margins:2;entry:cell.modelData.entry;iconRoot:view.controller.iconRoot;rotation:view.circular && !!view.a.carouselRotateIcons?slot.angle+90:0}
                         Text {anchors.right:parent.right;anchors.top:parent.top;text:"!";color:"#bd7777";visible:view.unavailable(cell.modelData.entry)}
                         LauncherMouseArea {id:hit;anchors.fill:parent;onLaunchRequested:forceNew=>view.pick(cell.modelData.sourceIndex,forceNew)}
                         ToolTip.visible:hit.containsMouse;ToolTip.text:cell.modelData.entry?cell.modelData.entry.name+(view.unavailable(cell.modelData.entry)?" — недоступно":"")+" — ЛКМ: вибрати; повторний ЛКМ: запустити":""
                     }
                 }
+                RadialSeparator {
+                    anchors.centerIn:parent;width:view.outerRadius-view.innerRadius;height:width;labelLimit:view.iconSize
+                    visible:view.circular && slot.modelData.kind==="separator"
+                    entry:slot.modelData.entry||({});angle:slot.angle;accent:view.controller.accent;foreground:view.controller.foreground
+                }
                 SeparatorLine {
-                    visible:slot.modelData.kind==="separator"
+                    visible:slot.modelData.kind==="separator" && !view.circular
                     entry:slot.modelData.entry||({});standalonePreview:true;allowHover:true
                     areaWidth:slot.width;themeColor:view.controller.accent;foregroundColor:view.controller.foreground
                     anchors.verticalCenter:parent.verticalCenter
@@ -101,7 +115,7 @@ Item {
         width:Math.min(view.heroSize+40,view.width);spacing:4
         Item {
             width:view.heroSize;height:width;anchors.horizontalCenter:parent.horizontalCenter
-            RunningIndicator {anchors.fill:parent;iconSize:parent.width;appearance:view.a;themeAccent:view.controller.accent;running:!!view.selectedEntry && view.a.showRunning!==false && view.controller.isRunning(view.selectedEntry);selected:true;hovered:heroHit.containsMouse}
+            RunningIndicator {anchors.fill:parent;iconSize:parent.width;appearance:view.a;themeAccent:view.controller.accent;entry:view.selectedEntry;iconRoot:view.controller.iconRoot;central:true;running:!!view.selectedEntry && view.a.showRunning!==false && view.controller.isRunning(view.selectedEntry);selected:true;hovered:heroHit.containsMouse}
             AppIcon {anchors.fill:parent;anchors.margins:2;entry:view.selectedEntry;iconRoot:view.controller.iconRoot}
             Text {anchors.right:parent.right;anchors.top:parent.top;text:"!";color:"#bd7777";visible:view.unavailable(view.selectedEntry)}
             LauncherMouseArea {id:heroHit;anchors.fill:parent;onLaunchRequested:forceNew=>view.controller.launch(view.controller.selected,forceNew)}

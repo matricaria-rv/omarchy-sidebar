@@ -1,5 +1,35 @@
 # Перевірки Omarchy Sidebar
 
+## Коригування вводу, круглої каруселі та фонів — 2026-12-19
+
+- `scripts/check.sh`: **148 Python-тестів**, Node navigation/grid/v05/v051,
+ 960 icon/row carousel layouts,20 decoration inheritance/override cases, Bash/Python
+ syntax та строгий qmllint. Лише дозволений Info про PanelWindow backend.
+- Нові8 Python-тестів: read-only default migration; decorations не змінює app icon/
+ coordinates; bounds/type/NaN/Inf/remote/jpg rejection; managed PNG/SVG; ZIP restore
+ включно з вимкненими overrides; missing/nonportable/unsafe SVG refusal; transactional
+ rollback JSON/assets; повторне інтегроване встановлення2× з незмінними keys/assets.
+- `decoration-smoke`: production PanelSession/LauncherKeyScope/LauncherMouseArea/
+ CarouselWheelHandler перевірені справжніми QtTest mouse→keys→wheel та open→mouse→keys.
+ Є тільки mode open/hidden; Escape закриває. Це Qt offscreen, не доказ native focus.
+- Той самий probe перевіряє actual Canvas pixels: alpha0 SVG corner і ring hole/
+ exterior, непрозорий ring band/disc center, accent source-in RGB зі збереженням alpha;
+ чотири стани, індивідуальний editor/priority/reset без зміни customIcon/coordinates;
+ radial line90°, spin running та повна зупинка після animationsEnabled=false.
+- PNG з fixture assets оглянуто візуально; sourceSize/DPR запобігає пікселізації SVG.
+ Ефекти працюють software renderer, без Qt5Compat/ShaderEffect залежності. Snapshot
+ з /tmp не додано до Git і не містить користувацьких даних.
+- Пройшли carousel (5 positions із180° edges), settings (8 sections), launch-input,
+ editor-input, icon-picker, errors, v05/v051, backend bridge4 variants, session
+ recovery/circuit/hidden probes. Smoke backend fixture спершу не містив нового
+ Python модуля; його додано й повну bridge-перевірку повторено успішно.
+- Фінальні QML probe logs без Binding loop/ReferenceError/TypeError/Unable to assign.
+ Offscreen IPC/masks і missing system icons — очікувані обмеження.
+- Реальний HOME/config/Hyprland/service не змінювалися. Native ellipse/annulus mask,
+ Exclusive focus після наведення, blur, reserved panels, actual edge rendering,
+ DPI/hotplug і тривалий idle потребують CAROUSEL_TESTING.md; **Hyprland графічно
+ не тестувався**. Оновлений installer regression не підміняє реальне перевстановлення.
+
 ## Каруселі та керування — 2026-12-19
 
 - `scripts/check.sh`: **140 Python-тестів**, Bash/Python syntax, Node navigation,

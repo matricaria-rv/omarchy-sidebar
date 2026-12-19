@@ -66,7 +66,7 @@ FloatingWindow {
         console.info("settings show result visible=" + visible + " reused=" + reused);
         return {visible: visible, reused: reused};
     }
-    onVisibleChanged: { console.info("settings visibility=" + visible); if (!visible) { cancelPlacement(); propertyEditor.closeDialogs(); picker.visible = false; } }
+    onVisibleChanged: { console.info("settings visibility=" + visible); if (!visible) { cancelPlacement(); propertyEditor.closeDialogs(); globalDecorations.closeDialogs(); picker.visible = false; } }
     onClosed:{console.info("settings native close: hiding reusable window");visible=false;minimized=false;}
     onBackingWindowVisibleChanged: console.info("settings mapped=" + backingWindowVisible)
     function itemAt(index, currentRevision) {
@@ -274,7 +274,7 @@ FloatingWindow {
                                 ItemEditor {
                                     id: propertyEditor; objectName: "itemEditor"
                                     visible: !!window.editingEntry && (tabs.currentIndex!==2 || !!window.selectedSeparatorId); Layout.fillWidth: true
-                                    entry: window.editingEntry; foreground: window.controller.foreground; accent: window.controller.accent
+                                    entry: window.editingEntry; backgroundColor:window.controller.background;globalDecorations:window.revision>=0 && window.draft?window.draft.appearance.decorations||({}):({}); foreground: window.controller.foreground; accent: window.controller.accent
                                     separatorForeground: window.separatorForeground
                                     iconRoot: window.iconRoot; revision: window.revision
                                     onChanged: window.revision++
@@ -347,6 +347,12 @@ FloatingWindow {
                     MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; page: window.draftPage; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
                     CheckBox {text:"Показувати зовнішню рамку";checked:window.revision>=0 && window.draft ? window.draft.appearance.borderVisible!==false : true;onToggled:{window.draft.appearance.borderVisible=checked;window.revision++;}}
                     TextField {Layout.fillWidth:true;placeholderText:"Колір рамки #rrggbb; порожній = foreground";text:window.draft ? window.draft.appearance.borderColor||"" : "";onTextEdited:{window.draft.appearance.borderColor=text;window.revision++;}}
+                    DecorationEditor {
+                        id:globalDecorations;Layout.fillWidth:true
+                        target:window.draft?window.draft.appearance:null;revision:window.revision
+                        foreground:window.controller.foreground;backgroundColor:window.controller.background;accent:window.controller.accent;iconRoot:window.iconRoot
+                        onChanged:window.revision++
+                    }
                     RunningSettings { Layout.fillWidth:true;editor:window }
                     Label { text: "Сітка та стиль"; color: window.controller.foreground }
                     Repeater {

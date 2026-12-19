@@ -21,7 +21,8 @@ VALIDATION.md, AUDIT.md, V0_2_TESTING.md і ROADMAP.md. FIRST_RUN/RETEST опи�
 - Інсталятор і видалення мають бути повторюваними та зберігати дані користувача.
 - Координати іконок незалежні від порядку масиву, видалення не ущільнює сітку.
 - Одна сторінка v0.1, але формат pages потрібно зберегти для майбутніх міграцій.
-- Mouse mode не захоплює клавіатуру; keyboard mode явно тримає фокус.
+- Єдиний PanelSession hidden/open: всі пристрої працюють разом; keyboard focus
+  лише на відкритій активній поверхні, незалежно від джерела відкриття.
 - Не резервувати простору для панелі. Не створювати невидимий щит для всього екрана.
 - Не додавати секрети, конфіг користувача, персональні desktop entries чи логи у Git.
 - Не припускати, що статичний qmllint підтвердив Layer Shell runtime.
@@ -168,3 +169,20 @@ IPC settings має підтверджувати показ і фокус точ
 - CircularPanel не повинен створювати другий keyboard grab поруч із Sidebar.
 - Перевіряти tests/carousel.cjs, test_carousel.py та carousel-smoke; navigation/menu
   tests мають враховувати8 розділів. Повне live приймання — CAROUSEL_TESTING.md.
+
+## Коригування каруселей і декорації
+
+- Circle/ring Canvas і native Region маска мають використовувати ту саму orbit/
+  innerRadius/outerRadius. Прозорі кути не повинні блокувати інші вікна; ring центр
+  пропускає кліки крім hero/name/footer. Live перевірка обов’язкова перед її заявою.
+- Радіальні лінії отримують той самий angle/cursor, що групи; текст не обертати.
+- Decorations — окрема optional map, не customIcon; всі посилання в усіх pages,
+  включно з disabled overrides, копіювати/export/import через decorations.asset_refs.
+- Валідація decorations.py перед записом; PNG/SVG перевіряти тим самим ZIP checker.
+  Не дозволяти зовнішні SVG ресурси/скрипти або непереносні refs у ZIP.
+- DecorationEditor змінює чернетку, не runtime pin; локальні enabled states мають
+  пріоритет, absent успадковує, empty image означає стандартний фон.
+- Spin не має працювати в hidden. Canvas image sourceSize має враховувати DPR,
+  фарбування source-in зберігає alpha. Не додавати ShaderEffect-only fallback без
+  тестів software renderer. decoration-smoke перевіряє pixels/input/priority/spin.
+- Новий backend module також копіювати у smoke-backend.sh sandbox fixture.

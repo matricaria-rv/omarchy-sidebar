@@ -62,7 +62,7 @@ ShellRoot {
                 probe.update("displayMode","circular");
             }else if(probe.stage>=3 && probe.stage<=7){
                 const position=["center","left","right","top","bottom"][probe.stage-3];probe.update("circularPosition",position);
-                probe.check(view.arc.sweep===(position==="center"?300:90),"wrong arc");
+                probe.check(view.arc.sweep===(position==="center"?300:180),"wrong arc");
                 probe.check(view.orbit.radius>0 && view.orbit.x>=0 && view.orbit.x<=view.width && view.orbit.y>=0 && view.orbit.y<=view.height,"orbit outside viewport");
                 view.step(1);probe.check(view.selectedEntry!==null,"circular selection lost");
             }else if(probe.stage===8){

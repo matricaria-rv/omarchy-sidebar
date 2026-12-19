@@ -47,26 +47,26 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.namespace: "omarchy-sidebar"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: opened && !circular && controller.mode==="keyboard" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: opened && !circular ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
         x: panel.opened && !panel.circular ? surface.x : panel.sideways ? panel.activationStart : panel.side==="left" ? 0 : panel.width-(panel.b.edgeWidth||2)
         y: panel.opened && !panel.circular ? surface.y : !panel.sideways ? panel.activationStart : panel.side==="top" ? 0 : panel.height-(panel.b.edgeWidth||2)
         width: panel.blocked ? 0 : panel.opened && !panel.circular ? surface.width : panel.sideways ? panel.activationLength : (panel.b.edgeWidth||2)
         height: panel.blocked ? 0 : panel.opened && !panel.circular ? surface.height : panel.sideways ? (panel.b.edgeWidth||2) : panel.activationLength
     }
-    Timer { id: openTimer; interval: panel.b.openDelay||0; onTriggered: { if(panel.screen && hover.hovered && !panel.blocked && panel.controller.mode!=="keyboard") { panel.controller.activeScreen=panel.screen.name; panel.controller.mode="mouse"; } } }
-    Timer { id: hideTimer; interval: panel.b.hideDelay||0; onTriggered: { if(panel.controller.mode==="mouse" && panel.screen && panel.controller.activeScreen===panel.screen.name && !hover.hovered && !badge.hovered && !panel.circular) panel.controller.close(); } }
+    Timer { id: openTimer; interval: panel.b.openDelay||0; onTriggered: { if(panel.screen && hover.hovered && !panel.blocked) { panel.controller.openOnScreen(panel.screen.name); } } }
+    Timer { id: hideTimer; interval: panel.b.hideDelay||0; onTriggered: { if(panel.controller.mode!=="hidden" && panel.screen && panel.controller.activeScreen===panel.screen.name && !hover.hovered && !badge.hovered && !panel.circular) panel.controller.close(); } }
     HoverHandler {
         id: hover
         onHoveredChanged: {
-            if(hovered) { hideTimer.stop(); if(!panel.opened && panel.controller.mode!=="keyboard") openTimer.restart(); }
-            else { openTimer.stop(); if(panel.controller.mode==="mouse") hideTimer.restart(); }
+            if(hovered) { hideTimer.stop(); if(!panel.opened) openTimer.restart(); }
+            else { openTimer.stop(); if(panel.controller.mode!=="hidden") hideTimer.restart(); }
         }
     }
-    Connections { target: badge; function onHoveredChanged() { if(badge.hovered) hideTimer.stop(); else if(panel.controller.mode==="mouse") hideTimer.restart(); } }
+    Connections { target: badge; function onHoveredChanged() { if(badge.hovered) hideTimer.stop(); else if(panel.controller.mode!=="hidden") hideTimer.restart(); } }
     onBlockedChanged: { if(blocked && screen && controller.activeScreen===screen.name) controller.close(); }
     function scrollSelected() {
-        if(!opened || linear || circular || controller.mode!=="keyboard") return;
+        if(!opened || linear || circular || controller.mode==="hidden") return;
         const item=panel.controller.items[panel.controller.selected];
         const view=gridScroll.contentItem as Flickable;
         if(!item || !view) return;
@@ -77,7 +77,7 @@ PanelWindow {
         if(y<view.contentY) view.contentY=y;
         else if(y+(panel.a.iconSize||48)>view.contentY+gridScroll.availableHeight) view.contentY=Math.max(0,y+(panel.a.iconSize||48)-gridScroll.availableHeight);
     }
-    onOpenedChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
+    onOpenedChanged: { hideTimer.stop();openTimer.stop();if(opened) Qt.callLater(panel.scrollSelected); }
     onSideChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
     onWidthChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
     onHeightChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
@@ -98,12 +98,13 @@ PanelWindow {
         border.color: panel.controller.surfaceBorderColor; border.width: panel.linear && panel.a.carouselBackground===false ? 0 : panel.controller.surfaceBorderWidth
         LauncherKeyScope {
             anchors.fill: parent
-            focus: panel.opened && panel.controller.mode==="keyboard"
+            focus: panel.opened && !panel.circular
             onFocusChanged: { if(focus) forceActiveFocus(); }
             onMoveRequested:(dx,dy)=>{if(panel.linear && linearLoader.item)(linearLoader.item as CarouselView).move(dx,dy);else panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows);}
             onLaunchRequested:forceNew=>panel.controller.launch(panel.controller.selected,forceNew)
             onPageRequested:delta=>panel.controller.nextPage(delta)
             onCloseRequested:panel.controller.close()
+            onInteracted:hideTimer.stop()
             Loader {
                 id:linearLoader
                 anchors.fill:parent;anchors.margins:panel.pad
@@ -138,10 +139,10 @@ PanelWindow {
                                 x: pos.x; y: pos.y
                                 width: panel.a.iconSize||48; height: width
                                 RunningIndicator {
-                                    anchors.fill:parent;iconSize:cell.width;appearance:panel.a;themeAccent:panel.controller.accent
+                                    anchors.fill:parent;iconSize:cell.width;appearance:panel.a;themeAccent:panel.controller.accent;entry:cell.entry;iconRoot:panel.controller.iconRoot;animationsEnabled:panel.opened
                                     running:panel.a.showRunning!==false && panel.controller.isRunning(cell.entry)
                                     hovered:hit.containsMouse
-                                    selected:panel.controller.mode==="keyboard" && panel.controller.selected===cell.sourceIndex
+                                    selected:panel.controller.selected===cell.sourceIndex
                                 }
                                 AppIcon { anchors.fill: parent; anchors.margins: 2; entry: cell.entry; iconRoot: panel.controller.iconRoot }
                                 Text { anchors.right: parent.right; anchors.top: parent.top; text: "!"; color: "#bd7777"; visible: panel.controller.isUnavailable(cell.entry) }

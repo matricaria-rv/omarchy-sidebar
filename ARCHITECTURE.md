@@ -61,11 +61,12 @@ shell.qml отримує відповіді Session, зберігає остан
 
 ## Панель і геометрія
 
-Окрема Sidebar поверхня на кожен монітор. mode: hidden/mouse/keyboard,
+Окрема Sidebar поверхня на кожен монітор. PanelSession.mode: hidden/open,
 activeScreen — ім'я активної поверхні; selected — індекс sparse item.
 Reveal переміщує прямокутник, а clickthrough mask у hidden залишає лише edge-зону.
 Приховування не змінює життєвий цикл й не викликає Qt.quit/Process.stop.
-Мишачий режим — keyboardFocus=None, клавіатурний — Exclusive до явного закриття.
+Усі пристрої доступні одночасно. Відкрита активна поверхня має Exclusive focus;
+закрита — None. Pointer exit запускає hideDelay, оброблена клавіша скасовує таймер.
 Таймери звіряють власника монітора; hotplug обробляється через screensChanged.
 
 v0.2: **ExclusionMode.Normal + exclusiveZone=0**, Overlay. Це враховує зарезервовані
@@ -291,7 +292,7 @@ status уже не надходить у його чергу; UWSM/systemd journ
 Очистка/перезапуск скидають UI-стан, не runtime.log. `ErrorIndicator.qml` реалізує
 20px badge, перегортання та PopupWindow з `PopupAdjustment.All`, wrapAnywhere і
 обмеженням розмірів поточним screen. Popup не бере keyboard focus; hover утримує
-mouse-mode Sidebar відкритим, 120ms grace дозволяє перейти до деталей. Повний режим
+відкриту Sidebar, 120ms grace дозволяє перейти до деталей. Повний режим
 показує це саме вікно на відкритій панелі; log mode ховає badge.
 
 `GridLayout.js` — незалежні чисті функції, тестовані Node vm після видалення pragma.
@@ -517,3 +518,26 @@ WheelHandlers. CarouselWheelHandler акумулює high-resolution deltas, Shi
 Settings має navigation index і map до єдиного shared editor/form stack. Groups
 та Programs використовують ту саму чернетку; Diagnostics.archiveOnly розділяє
 ZIP та діагностику без дублювання підтверджень і response handlers.
+
+## Коригування оформлення та вводу — 2026-12-19
+
+PanelSession.qml зберігає тільки lifecycle hidden/open й activeScreen; source не
+впливає на пристрої. Sidebar і CircularPanel звіряють activeScreen/fullscreen та
+надають Exclusive focus тільки одній відкритій поверхні. Interacted сигнал
+LauncherKeyScope зупиняє pending hide. Немає режимів mouse/keyboard чи додаткових
+частих polling процесів. Наявний IPC/runtime/systemd контракт збережено.
+
+CircularBackdrop малює disc/ring із прозорими кутами. RegionShape.Ellipse, Subtract
+для кільця й Combine hero/name/footer використовують orbit із CarouselView.
+Кардинальні arc sweep180°, center300°. RadialSeparator обчислює лінію за angle
+делегата, без повороту тексту. carouselRotateIcons змінює тільки AppIcon.rotation.
+
+appearance.decorations і optional item.decorations містять running/hovered/selected/
+center state maps. Decoration.resolve визначає глобальні/локальні пріоритети;
+RunningIndicator приховує standard fill/border лише після ready декоративного asset.
+DecorativeImage використовує DPR-aware Canvas.loadImage(sourceSize), source-in для
+accent, cached texture та NumberAnimation трансформації, без redraw кожного кадру
+обертання. Grid передає opened як animationsEnabled; carousel delegates unload hidden.
+DecorationEditor спільний для загального й індивідуального оформлення. decorations.py
+валідує типи/ranges/file refs і перелічує всі assets. prepare_icons копіює їх у
+hash-based icons/; ZIP використовує ту саму validation/staging/rollback транзакцію.

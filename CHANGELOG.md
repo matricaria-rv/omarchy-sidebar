@@ -1,5 +1,15 @@
 # Історія змін
 
+## Невипущене коригування — 2026-12-19
+
+- Єдиний hidden/open input lifecycle: mouse, wheel, keyboard одночасно, без modes.
+- Disc/ring кругової каруселі з прозорими кутами й native input mask; крайові дуги180°.
+- Радіальні перегородки за animated angle груп, optional icon rotation.
+- Загальні та per-shortcut PNG/SVG фони4 станів, transform/opacity/original-accent/
+  spin speed. Незмінні app icons; animation зупиняється hidden.
+- Managed decoration assets у save/ZIP/import/reinstall, strict validation та rollback.
+- Спільний редактор у Appearance/Properties, additive defaults без JSON rewrite load.
+
 ## Невипущене оновлення — 2026-12-19
 
 - Shift+ЛКМ зберігає модифікатор на press до click; додано debug input trace.

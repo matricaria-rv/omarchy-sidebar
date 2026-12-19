@@ -1,6 +1,7 @@
 import QtQuick
 
 FocusScope {
+    signal interacted()
     signal launchRequested(bool forceNew)
     signal moveRequested(int dx,int dy)
     signal pageRequested(int delta)
@@ -14,6 +15,6 @@ FocusScope {
         else if(event.key===Qt.Key_PageDown) pageRequested(1);
         else if(event.key===Qt.Key_Escape) closeRequested();
         else {event.accepted=false;return;}
-        event.accepted=true;
+        interacted();event.accepted=true;
     }
 }

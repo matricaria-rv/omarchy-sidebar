@@ -44,11 +44,11 @@ repeatCommand, appearance/behavior і всі координати мають з�
 ## Кругова карусель
 
 - По черзі center/right/left/top/bottom: center має дугу300° з розривом знизу,
-  крайові положення —90°. Іконки й текст не повертаються; вибрана іконка більша
+  крайові положення —180°. Текст не повертається; іконки мають optional rotation; вибрана іконка більша
   біля центра дуги, назва під нею. Клік по центральній іконці запускає її.
 - Перевірте radius80/180/600 (обмежується доступним екраном), мінімальні/максимальні
   іконки/відступи, finite/loop, одну/дві/багато програм, цілком порожню сторінку.
-- Перевірте малі монітори, scaling1/1.5/2, fullscreen guard, mouse hide delay,
+- Перевірте малі монітори, scaling1/1.5/2, fullscreen guard, спільний hide delay,
   multi-monitor hotplug, системну панель на кожному краї. Карусель не резервує зону.
 - Перевірте hover/error popup, сторінки, theme change та відсутність невидимого
   блокування інших вікон за межами відкритої поверхні.
@@ -68,3 +68,22 @@ repeatCommand, appearance/behavior і всі координати мають з�
 ~/.local/bin/omarchy-sidebar logs --follow
 systemctl --user status omarchy-sidebar.service
 ```
+
+## Коригування: input та декоративні фони
+
+1. Відкрийте кожен режим наведенням і одразу перевірте WASD/Enter/Space/Esc.
+   Відкрийте комбінацією й перевірте ЛКМ/Shift+ЛКМ/X/Y wheel. Фокус має бути у панелі
+   незалежно від джерела, після close — повернутися звичайним вікнам. Перевірте
+   pointer exit + hideDelay, клавішу під час pending hide, popup hover та інший монітор.
+2. Circular disc/ring у5 положеннях: прозорі кути дійсно пропускають кліки на вікна,
+   отвір кільця теж (крім hero/name/footer). Перевірте з активним compositor blur,
+   reserved bar, DPI1/1.5/2, radius80/600. Border toggles/manual color мають працювати.
+3. Перегородки line/lineText/text на обох межах груп рухаються радіально за wheel та
+   keys, текст upright; icon rotation on/off незалежний від decoration spin.
+4. Зовнішній вигляд → Декоративні фони: SVG/PNG з alpha для4 станів, original/accent,
+   scale25/100/300%, opacity0/50/100%, offsets/rotation, spin-360/0/+360°/с.
+   Переконайтеся, що оригінальна іконка збережена; перемкніть тему.
+5. Per-item override on/off, окремий стан/наслідування/empty image; перевірте порядок
+   center>selected>hovered>running, інші програми мають лишатися у global style.
+6. Save/restart/ZIP/import/reinstall2×: перевірте assets у icons/, всі pages/pins,
+   keys Z/F10, separators/coordinates. Hidden панель не повинна крутити декорації.

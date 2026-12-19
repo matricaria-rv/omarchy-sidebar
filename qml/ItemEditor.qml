@@ -9,6 +9,8 @@ Frame {
     required property var entry
     required property color foreground
     required property color accent
+    property var globalDecorations:({})
+    property color backgroundColor:"#20252b"
     property string iconRoot: ""
     property int revision: 0
     property color separatorForeground: accent
@@ -20,7 +22,7 @@ Frame {
     function resetIcon() { if (entry) { delete entry.customIcon; changed(); } }
     function chooseFolder() { folderDialog.open(); }
     function chooseIcon() { if (entry) pickIconRequested(); }
-    function closeDialogs() { folderDialog.close(); iconDialog.close(); }
+    function closeDialogs() { folderDialog.close(); iconDialog.close();decorationEditor.closeDialogs(); }
     function folderFromUrl(url) { return decodeURIComponent(url.toString().replace(/^file:\/\/(localhost)?/, "")); }
     Dialogs.FolderDialog {
         id: folderDialog
@@ -63,6 +65,12 @@ Frame {
         }
         Label { visible: !editor.separator; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: editor.foreground; text: "Файл іконки копіюється при збереженні (до 10 MiB)." }
         Label { visible: !editor.separator && iconPreview.failed; Layout.fillWidth: true; wrapMode: Text.WordWrap; color: editor.foreground; text: "Не вдалося відобразити іконку; використано стандартну." }
+        DecorationEditor {
+            id:decorationEditor;Layout.fillWidth:true;visible:!editor.separator
+            target:editor.entry;perItem:true;globalSettings:editor.globalDecorations
+            revision:editor.revision;foreground:editor.foreground;backgroundColor:editor.backgroundColor;accent:editor.accent;iconRoot:editor.iconRoot
+            onChanged:editor.changed()
+        }
         TextField {
             objectName:"repeatCommandField";visible:!editor.separator;Layout.fillWidth:true
             placeholderText:"Команда для Shift-запуску (необов’язково)";maximumLength:8192

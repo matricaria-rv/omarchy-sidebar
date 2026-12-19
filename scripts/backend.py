@@ -22,6 +22,7 @@ import xml.etree.ElementTree as ET
 import launching
 import backup_archive
 import diagnostics
+import decorations
 from types import SimpleNamespace
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
@@ -29,7 +30,7 @@ ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
-    'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
+    'decorations':{},'circularBackgroundShape':'disc','carouselRotateIcons':False,'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
     'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
     'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,'borderVisible':True,'borderColor':'',
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
@@ -71,8 +72,9 @@ def validate(value):
     for key in ('background', 'foreground', 'accent'):
         if not isinstance(result['appearance'][key], str) or not re.fullmatch(r'#[0-9a-fA-F]{6}', result['appearance'][key]):
             raise ValueError(f'Invalid color: {key}')
+    decorations.validate(result['appearance']['decorations'])
     b = result['behavior']
-    for group,key,values in (('appearance','displayMode',('grid','linear','circular')),('appearance','carouselUnit',('icon','row')),('appearance','circularPosition',('center','right','left','top','bottom')),('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
+    for group,key,values in (('appearance','circularBackgroundShape',('disc','ring')),('appearance','displayMode',('grid','linear','circular')),('appearance','carouselUnit',('icon','row')),('appearance','circularPosition',('center','right','left','top','bottom')),('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
                              ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log')),('behavior','launchMode',('always','focus','focus-shift'))):
         if result[group][key] not in values: raise ValueError('Invalid '+key)
     for key in ('autoSeparatorColor','runningColor','borderColor'):
@@ -81,7 +83,7 @@ def validate(value):
     if result['appearance']['runningAutoColor'] is False and not result['appearance']['runningColor']: raise ValueError('Вкажіть ручний колір індикатора #rrggbb.')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('carouselLoop','carouselBackground','autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
+    for key in ('carouselRotateIcons','carouselLoop','carouselBackground','autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('autostart', 'blockFullscreen','activationFollowsPanel','rememberPage'):
@@ -120,6 +122,7 @@ def validate(value):
             if not isinstance(item.get(key), str) or not item[key].strip() or '\0' in item[key]:
                 raise ValueError(f'Missing or invalid {key}')
             if item['kind'] == 'folder': local_path(item['path'])
+            if 'decorations' in item: decorations.validate(item['decorations'])
             repeat = item.get('repeatCommand', '')
             if not isinstance(repeat,str) or '\0' in repeat or len(repeat)>8192:
                 raise ValueError('Некоректна команда повторного запуску (до 8192 символів, без NUL).')
@@ -255,6 +258,10 @@ def prepare_icons(config):
         for item in page['items']:
             if item.get('customIcon'): item['customIcon'] = import_icon(item['customIcon'])
             if item['kind'] == 'folder': item['path'] = str(local_path(item['path']))
+    for owner,key in decorations.asset_refs(config):
+        ref=import_icon(owner[key])
+        backup_archive.checked_icon(ref,backup_archive.read_regular(ROOT/ref,backup_archive.MAX_ICON))
+        owner[key]=ref
     return config
 
 

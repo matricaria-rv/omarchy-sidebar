@@ -1,5 +1,6 @@
 """Portable, bounded ZIP snapshots. Never extractall or execute archive content."""
 import copy
+import decorations
 from datetime import datetime, timezone
 import hashlib
 import io
@@ -123,6 +124,8 @@ def read_archive(path, backend):
             elif ref.startswith(('/', '~/', 'file:')):
                 raise ValueError('Архів містить непереносне посилання на customIcon.')
             elif ref and not re.fullmatch(r'[\w.+-]+',ref): raise ValueError('Некоректна системна іконка.')
+    for owner,key in decorations.asset_refs(config):
+        if owner[key] not in icons: raise ValueError('В архіві немає переносного декоративного фону.')
     return config,metadata,icons,fingerprint
 
 
@@ -141,20 +144,20 @@ def export(path,backend,allow_commands=False):
     config=copy.deepcopy(backend.load());icons={}
     if any(item['kind']=='command' or item.get('repeatCommand','').strip() for page in config['pages'] for item in page['items']) and not allow_commands:
         raise ValueError('Експорт власних команд потребує підтвердження: вони можуть містити введені користувачем секрети.')
-    for page in config['pages']:
-        for item in page['items']:
-            ref=item.get('customIcon','')
-            if not ref: continue
-            if ref.startswith('icons/'):
-                if not ICON_REF.fullmatch(ref): raise ValueError('Некоректне посилання іконки.')
-                source=backend.ROOT/ref
-            elif ref.startswith(('/', '~/', 'file:')): source=backend.local_path(ref)
-            else: continue
-            if source.is_symlink() or (ref.startswith('icons/') and (backend.ROOT/'icons').is_symlink()): raise ValueError('Symlink іконки не експортується.')
-            data=read_regular(source,MAX_ICON)
-            ext=source.suffix.lower().lstrip('.');ext='jpg' if ext=='jpeg' else ext
-            name='icons/'+hashlib.sha256(data).hexdigest()+'.'+ext
-            checked_icon(name,data);icons[name]=data;item['customIcon']=name
+    assets=[(item,'customIcon') for page in config['pages'] for item in page['items'] if item.get('customIcon')]
+    assets.extend(decorations.asset_refs(config))
+    for owner,key in assets:
+        ref=owner[key]
+        if ref.startswith('icons/'):
+            if not ICON_REF.fullmatch(ref): raise ValueError('Некоректне посилання іконки.')
+            source=backend.ROOT/ref
+        elif ref.startswith(('/', '~/', 'file:')): source=backend.local_path(ref)
+        else: continue
+        if source.is_symlink() or (ref.startswith('icons/') and (backend.ROOT/'icons').is_symlink()): raise ValueError('Symlink іконки не експортується.')
+        data=read_regular(source,MAX_ICON)
+        ext=source.suffix.lower().lstrip('.');ext='jpg' if ext=='jpeg' else ext
+        name='icons/'+hashlib.sha256(data).hexdigest()+'.'+ext
+        checked_icon(name,data);icons[name]=data;owner[key]=name
     metadata=dict(formatVersion=FORMAT_VERSION,appVersion=APP_VERSION,createdAt=datetime.now(timezone.utc).isoformat())
     config_data=json.dumps(config,ensure_ascii=False,indent=2).encode()
     if len(config_data)>MAX_CONFIG or sum(map(len,icons.values()))+len(config_data)>MAX_TOTAL or len(icons)+2>MAX_FILES:

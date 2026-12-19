@@ -15,8 +15,9 @@ ShellRoot {
     property string error: ""
     property bool backendFault: false
     property string saveStatus: ""
-    property string activeScreen: ""
-    property string mode: "hidden"
+    PanelSession {id:panelSession}
+    property alias activeScreen:panelSession.activeScreen
+    property alias mode:panelSession.mode
     property alias selected: pageState.selected
     property alias activePageId: pageState.activeId
     property alias backendRunning: backend.running
@@ -34,7 +35,6 @@ ShellRoot {
     function isRunning(item) { return windows.hasWindow(item); }
     function isUnavailable(item) { return item.kind==="desktop" ? !DesktopEntries.applications.values.some(e=>e.id===item.desktopId || e.id+".desktop"===item.desktopId || e.id===item.desktopId+".desktop") : item.kind==="folder" ? unavailableFolders.includes(item.path) : false; }
     property string iconRoot: ""
-    property string lastLaunchMode: "hidden"
     property alias errors: errorState
     ErrorStore { id: errorState }
     onErrorChanged: { if (error) errorState.add(error); }
@@ -58,16 +58,18 @@ ShellRoot {
     readonly property color accent: appearance.autoTheme ? theme.accent : (appearance.accent || "#7aa2f7")
     function request(action, value) { return backend.send(action, value); }
     function save(value) { saveStatus = "Збереження…"; request("save", value); }
-    function close() { mode = "hidden"; } // Hiding never stops either process.
+    function close() { panelSession.close(); } // Hiding never stops either process.
     onModeChanged: {if(mode!=="hidden" && config && !behavior.rememberPage) pageState.initial();console.info("sidebar mode="+mode);}
     function toggle() {
-        if (mode === "keyboard") { close(); return; }
+        if (mode !== "hidden") { close(); return; }
         if (!ready || !Quickshell.screens.length) return;
         const monitor = Hyprland.focusedMonitor;
         if (behavior.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen) return;
-        activeScreen = monitor ? monitor.name : Quickshell.screens[0].name;
-        pageState.ensureSelection();
-        mode = "keyboard";
+        openOnScreen(monitor ? monitor.name : Quickshell.screens[0].name);
+    }
+    function openOnScreen(name) {
+        if(!ready)return;
+        pageState.ensureSelection();panelSession.open(name);
     }
     function launch(index, forceNew) {
         var item = items[index];
@@ -80,7 +82,6 @@ ShellRoot {
             const entry = DesktopEntries.byId(payload.desktopId);
             if (!entry) { reportError("Програму видалено: " + item.name); return; }
         }
-        lastLaunchMode = mode;
         request("launch", payload);
         close();
     }
