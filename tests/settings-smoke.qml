@@ -107,8 +107,8 @@ ShellRoot {
             settings.addFolder(false);
             if (settings.cell === 5 || settings.itemAt(5).name !== "Нова назва" || settings.itemAt(settings.cell).kind !== "folder") throw new Error("new folder replaced occupied cell");
             const nav=test.find(settings.contentItem,"mainTabs"),before=JSON.stringify(settings.draft);
-            if(nav.count!==8)throw new Error("expected eight settings sections");
-            for(let i=0;i<8;i++){nav.currentIndex=i;driver.wait(20);if(JSON.stringify(settings.draft)!==before)throw new Error("navigation changed draft");}
+            if(nav.count!==7)throw new Error("expected seven settings sections");
+            for(let i=0;i<7;i++){nav.currentIndex=i;driver.wait(20);if(JSON.stringify(settings.draft)!==before)throw new Error("navigation changed draft");}
             console.log("SETTINGS_SMOKE_OK");
             Qt.quit();
         }

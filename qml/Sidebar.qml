@@ -32,7 +32,8 @@ PanelWindow {
     readonly property bool blocked: !controller.ready || !!(b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
     readonly property bool opened: !!screen && controller.mode!=="hidden" && controller.activeScreen===screen.name && !blocked
     readonly property real availableLength: sideways ? width : height
-    readonly property real linearLength:linear?Carousel.slots(controller.items,controller.separators,a.columns||3,a.rows||12,a.carouselUnit||"icon").length*((a.carouselIconSize||48)+(a.carouselSpacing===undefined?16:a.carouselSpacing)):0
+    readonly property real linearPitch:Math.max(a.carouselIconSize||48,controller.separators.reduce((size,s)=>s.displayMode && s.displayMode!=="line" && s.text?Math.max(size,(s.fontSize||14)+8):size,0))+(a.carouselSpacing===undefined?16:a.carouselSpacing)
+    readonly property real linearLength:linear?Carousel.slots(controller.items,controller.separators.concat(GridLayout.automatic(controller.separators,a.columns||3,a.rows||12,false,a)),a.columns||3,a.rows||12,a.carouselUnit||"icon").length*linearPitch:0
     readonly property real surfaceLength: GridLayout.length(availableLength,(linear?linearLength:sideways?gridWidth:gridHeight)+2*pad+footer,a.lengthMode||"full",a.lengthPercent||70)
     readonly property real lengthOffset: GridLayout.offset(availableLength,surfaceLength,a.alignment||"center")
     readonly property real activationStart: (b.activationFollowsPanel!==false ? lengthOffset : 0)+(b.activationFollowsPanel!==false ? surfaceLength : availableLength)*(b.edgeStart||0)/100
@@ -100,7 +101,7 @@ PanelWindow {
             anchors.fill: parent
             focus: panel.opened && !panel.circular
             onFocusChanged: { if(focus) forceActiveFocus(); }
-            onMoveRequested:(dx,dy)=>{if(panel.linear && linearLoader.item)(linearLoader.item as CarouselView).move(dx,dy);else panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows);}
+            onMoveRequested:(dx,dy)=>{if(panel.linear){if(linearLoader.item)(linearLoader.item as CarouselView).move(dx,dy);}else panel.controller.selected=Navigation.next(panel.controller.visualItems,panel.controller.selected,dx,dy,panel.viewSize.columns,panel.viewSize.rows);}
             onLaunchRequested:forceNew=>panel.controller.launch(panel.controller.selected,forceNew)
             onPageRequested:delta=>panel.controller.nextPage(delta)
             onCloseRequested:panel.controller.close()
@@ -111,7 +112,7 @@ PanelWindow {
                 anchors.bottomMargin:panel.pad+(panel.sideways?0:panel.footer)
                 anchors.rightMargin:panel.pad+(panel.sideways?panel.footer:0)
                 active:panel.linear && panel.opened
-                sourceComponent:CarouselView {controller:panel.controller;sideways:panel.sideways}
+                sourceComponent:CarouselView {controller:panel.controller;sideways:panel.sideways;onInteracted:hideTimer.stop()}
             }
             ScrollView {
                 id: gridScroll

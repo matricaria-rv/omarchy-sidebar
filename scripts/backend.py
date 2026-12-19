@@ -30,7 +30,7 @@ ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
-    'decorations':{},'circularBackgroundShape':'disc','carouselRotateIcons':False,'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
+    'modeStyles':{},'circularRows':1,'arcBoundarySeparators':False,'heroOffsetX':0,'heroOffsetY':0,'decorations':{},'circularBackgroundShape':'disc','carouselRotateIcons':False,'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
     'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
     'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,'borderVisible':True,'borderColor':'',
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
@@ -38,6 +38,7 @@ DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
     'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True,
     'activationFollowsPanel':True,'errorMode':'indicator','launchMode':'focus-shift','rememberPage':True,'startPageId':'main'},
+    'stylePresets':[],
     'pages': [{'id': 'main', 'name':'Головна', 'items': []}]}
 
 
@@ -59,7 +60,7 @@ def validate(value):
               'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000),
               'borderWidth':(0,8),'lengthPercent':(1,100),'autoSeparatorLength':(1,100),
               'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1),'blockSpacing':(0,128),
-              'carouselRadius':(80,600),'carouselIconSize':(16,128),'carouselSpacing':(0,128),'carouselDuration':(0,2000),
+              'circularRows':(1,6),'heroOffsetX':(-600,600),'heroOffsetY':(-600,600),'carouselRadius':(80,600),'carouselIconSize':(16,128),'carouselSpacing':(0,128),'carouselDuration':(0,2000),
               'runningLength':(1,100),'runningThickness':(1,8),'runningOpacity':(0,1)}
     for group in ('appearance', 'behavior'):
         for key, val in result[group].items():
@@ -83,7 +84,7 @@ def validate(value):
     if result['appearance']['runningAutoColor'] is False and not result['appearance']['runningColor']: raise ValueError('Вкажіть ручний колір індикатора #rrggbb.')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('carouselRotateIcons','carouselLoop','carouselBackground','autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
+    for key in ('arcBoundarySeparators','carouselRotateIcons','carouselLoop','carouselBackground','autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('autostart', 'blockFullscreen','activationFollowsPanel','rememberPage'):
@@ -93,6 +94,27 @@ def validate(value):
         b[key] = normalize_shortcut(b[key])
     if b['toggleKey'] == b['settingsKey']:
         raise ValueError('Shortcuts must differ')
+    styles=result['appearance']['modeStyles']
+    mode_keys={
+        'linear':{'carouselUnit','carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground'},
+        'circular':{'carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground','carouselRadius','circularPosition','circularBackgroundShape','carouselRotateIcons','circularRows','arcBoundarySeparators','heroOffsetX','heroOffsetY'}}
+    if not isinstance(styles,dict) or styles.keys()-mode_keys.keys():raise ValueError('Invalid modeStyles')
+    for mode,overrides in styles.items():
+        if not isinstance(overrides,dict) or overrides.keys()-mode_keys[mode]:raise ValueError('Invalid mode style fields')
+        probe=copy.deepcopy(result['appearance']);probe['modeStyles']={};probe.update(overrides)
+        validate({'appearance':probe})
+    presets=value.get('stylePresets',[])
+    if not isinstance(presets,list) or len(presets)>32:raise ValueError('Invalid style presets')
+    ids=set();names=set();result['stylePresets']=[]
+    for preset in presets:
+        if not isinstance(preset,dict) or set(preset)!={'id','name','appearance'}:raise ValueError('Invalid style preset')
+        identifier=preset['id'];name=preset['name']
+        if not isinstance(identifier,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',identifier) or identifier in ids:raise ValueError('Invalid style preset id')
+        if not isinstance(name,str) or not 1<=len(name.strip())<=100 or name.strip().casefold() in names:raise ValueError('Invalid style preset name')
+        if not isinstance(preset['appearance'],dict):raise ValueError('Invalid preset appearance')
+        ids.add(identifier);names.add(name.strip().casefold())
+        checked=validate({'appearance':preset['appearance']})['appearance']
+        result['stylePresets'].append(dict(id=identifier,name=name.strip(),appearance=checked))
     pages = value.get('pages', result['pages'])
     if not isinstance(pages,list) or not 1<=len(pages)<=24:
         raise ValueError('Потрібно від 1 до 24 сторінок.')

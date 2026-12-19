@@ -24,7 +24,7 @@ def validate(value):
             if type(number) not in (int,float) or not math.isfinite(number) or not low<=number<=high:raise ValueError('Invalid decoration '+key)
 
 def asset_refs(config):
-    owners=[config['appearance']]+[item for page in config['pages'] for item in page['items']]
+    owners=[config['appearance']]+[p['appearance'] for p in config.get('stylePresets',[])]+[item for page in config['pages'] for item in page['items']]
     for owner in owners:
         for state in STATES:
             entry=owner.get('decorations',{}).get(state,{})

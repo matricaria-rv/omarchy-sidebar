@@ -20,7 +20,7 @@ Item {
     readonly property real fillStrength: selected ? 0.56 : hovered ? 0.36 : running ? 0.22*(appearance.runningOpacity===undefined?1:appearance.runningOpacity) : 0
     width:iconSize;height:iconSize
     Loader {
-        id:custom
+        id:custom;objectName:"decorationLoader"
         active:!!highlight.decorationConfig && !!highlight.decorationConfig.image && highlight.decorationState!==""
         width:highlight.iconSize*Decoration.value(highlight.decorationConfig,"scale",1)
         height:width

@@ -386,3 +386,16 @@ windowClass/cell та running indicators не змінюються. Нове в�
   customIcon; locally enabled override > global, absent inherits, empty is standard.
 - Assets зберігаються у ROOT/icons і portable ZIP; validation/path bounds/rollback,
   backup/save та reinstall зберігають data/keys/coordinates. Hidden spin stopped.
+
+## Доопрацювання локальної версії — 2026-12-19
+
+- Усі4 decoration states видимі й незалежні; aspect fit/center, явний original/accent
+  toggle зі збереженням alpha. Іконку програми не замінювати.
+- Focus/WASD у всіх режимах; linear row navigation/wheel за фактичною орієнтацією.
+- Optional1–6 concentric lanes: синхронні angular blocks, sparse/padded slots,
+  separator flush і збереження canonical coordinates. Edge center точно на межі
+  доступної області; незалежний hero offset. Optional fixed boundaries, rotating groups.
+- Сім секцій: Carousel об’єднано з Appearance; єдиний selector і mode-conditional fields.
+  Shared поля не дублювати; independent modeStyles з legacy fallback.
+- Optional stylePresets: stable id/name/appearance, CRUD, snapshot тільки оформлення,
+  не pages/behavior/pinned entries. Bounds32, validation, backup й переносні assets.

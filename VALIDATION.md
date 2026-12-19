@@ -1,5 +1,36 @@
 # Перевірки Omarchy Sidebar
 
+## Інтеграція параметрів оформлення та рядів — 2026-12-19
+
+- `scripts/check.sh`: **153 Python-тести**, syntax checks, строгий qmllint (лише
+  PanelWindow Info), усі попередні Node suites, нові **1080** concentric/sparse
+  layouts, напрямки row/WASD, edge centers, mode maps та preset CRUD.
+- Нові5 Python-тестів: старий JSON читається без запису; legacy fallback збережений;
+  mode override allowlist/ranges; валідні appearance-only snapshots; snapshots assets
+  у save/ZIP/import; повторне інтегроване встановлення2× без зміни pins/keys/profiles.
+- `appearance-smoke` працює з production Settings/DecorationEditor/StylePresetEditor/
+  CarouselSettings/CarouselView. QtTest натискає кожну з4 tabs, вводить image у
+  TextField, перемикає tint CheckBox; окремі maps справді змінюються. Реальні wheel
+  events у spin fields змінюють linear iconSize, circularRows і heroOffsetX через
+  modeStyles та effective runtime appearance. Перевірено умовну видимість полів.
+- Той самий probe перевіряє named preset create/save/load/rename/remove, незмінність
+  pages/items; actual WASD keys у linear row/concentric, row wheel, independent mode
+  values, stationary angles, точний right edge та offset лише hero. Звичайні лінії
+  геометрично відцентровано по всьому radial band. Snapshot з fixture візуально
+  оглянуто; до Git не доданий.
+- `decoration-smoke` додатково перевіряє nonsquare SVG aspect/letterbox й alpha pixels,
+  однаковий центр декоративного Loader та іконки, попередні tint/priority/spin/input
+  регресії. PNG/SVG rotation/opacity виходять із тих самих production components.
+- Пройшли settings7 sections, carousel5 positions, editor-input, picker, errors,
+  launch-input, v05/v051, backend bridge4 layouts та recovery/circuit/hidden session.
+  Фінальні probe logs без Binding loop/ReferenceError/TypeError/Unable to assign.
+- `hyprctl -j version` повернув `Couldn't set socket timeout (2)`. **Живий Hyprland
+  недоступний**: native layer focus/фізичний WASD, reserved-edge placement, маски,
+  monitor scaling/hotplug і compositor blur залишаються ручними. Qt integration
+  перевірена offscreen; це не заява про перевірку фізичної панелі.
+- Реальна конфігурація користувача/Hyprland/service не змінювалася. Ручні сценарії
+  розширено в CAROUSEL_TESTING.md. Installer/IPC/async launcher не переписувалися.
+
 ## Коригування вводу, круглої каруселі та фонів — 2026-12-19
 
 - `scripts/check.sh`: **148 Python-тестів**, Node navigation/grid/v05/v051,

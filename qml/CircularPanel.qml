@@ -28,15 +28,15 @@ PanelWindow {
     readonly property real innerRadius:view && a.circularBackgroundShape==="ring"?view.innerRadius:0
     mask:Region {
         Region {
-            x:8+panel.orbit.x-panel.outerRadius;y:8+panel.orbit.y-panel.outerRadius
+            x:panel.orbit.x-panel.outerRadius;y:panel.orbit.y-panel.outerRadius
             width:panel.outerRadius*2;height:width;shape:RegionShape.Ellipse
             Region {
-                x:8+panel.orbit.x-panel.innerRadius;y:8+panel.orbit.y-panel.innerRadius
+                x:panel.orbit.x-panel.innerRadius;y:panel.orbit.y-panel.innerRadius
                 width:panel.innerRadius*2;height:width;shape:RegionShape.Ellipse;intersection:Intersection.Subtract
             }
         }
         // Preserve the hero/name and the compact footer in a ring's clear center.
-        Region {x:8+panel.orbit.x-(panel.view?panel.view.heroSize:0)/2-20;y:8+panel.orbit.y-(panel.view?panel.view.heroSize:0)/2;width:panel.view?panel.view.heroSize+40:0;height:panel.view?panel.view.heroSize+54:0}
+        Region {x:(panel.view?panel.view.heroCenter.x:0)-(panel.view?panel.view.heroSize:0)/2-20;y:(panel.view?panel.view.heroCenter.y:0)-(panel.view?panel.view.heroSize:0)/2;width:panel.view?panel.view.heroSize+40:0;height:panel.view?panel.view.heroSize+54:0}
         Region {x:pages.x;y:pages.y;width:pages.visible?pages.width:0;height:pages.height}
         Region {x:badge.x;y:badge.y;width:badge.visible?badge.width:0;height:badge.height}
     }
@@ -54,9 +54,9 @@ PanelWindow {
         onCloseRequested:panel.controller.close()
         onInteracted:hideTimer.stop()
         Loader {
-            anchors.fill:parent;anchors.margins:8;anchors.bottomMargin:56
+            anchors.fill:parent
             active:panel.visible
-            sourceComponent:CarouselView {id:carouselView;controller:panel.controller;circular:true}
+            sourceComponent:CarouselView {id:carouselView;controller:panel.controller;circular:true;onInteracted:hideTimer.stop()}
             id:carouselLoader
         }
     }

@@ -14,6 +14,7 @@ FloatingWindow {
     property string baseline: ""
     readonly property bool dirty: revision>=0 && !!draft && JSON.stringify(draft)!==baseline
     readonly property var draftPage: revision>=0 && draft ? (draft.pages.find(p=>p.id===editPageId)||draft.pages[0]) : null
+    readonly property string displayMode:revision>=0 && draft?(draft.appearance.displayMode||"grid"):"grid"
     property int cell: 0
     property var dragged: null
     property int draggedIndex: -1
@@ -126,6 +127,10 @@ FloatingWindow {
             if(Pages.transfer(draft,editPageId,targetId,editingEntry,copy)) {cancelPlacement();selectedSeparatorId="";cell=-1;revision++;}
         } catch(error) {controller.error=String(error);}
     }
+    function previewColor(role){
+        const a=revision>=0 && draft?draft.appearance:({});
+        return a.autoTheme?(controller.theme && controller.theme[role]||controller[role]):a[role]||controller[role];
+    }
     function normalizedDraft(config) {
         const copy = JSON.parse(JSON.stringify(config));
         for(const page of copy.pages) {
@@ -198,7 +203,7 @@ FloatingWindow {
             ListView {
                 id:tabs;objectName:"mainTabs";Layout.preferredWidth:190;Layout.fillHeight:true
                 clip:true;currentIndex:1;spacing:4
-                model:["Загальні","Програми та комірки","Групи та перегородки","Зовнішній вигляд","Каруселі","Керування та гарячі клавіші","Імпорт та експорт","Діагностика"]
+                model:["Загальні","Програми та комірки","Групи та перегородки","Зовнішній вигляд","Керування та гарячі клавіші","Імпорт та експорт","Діагностика"]
                 delegate:ItemDelegate {
                     id:navDelegate
                     required property int index
@@ -210,7 +215,7 @@ FloatingWindow {
             }
             StackLayout {
                 enabled:!window.saving && !picker.visible
-                currentIndex:[4,0,0,1,5,2,3,3][tabs.currentIndex]
+                currentIndex:[4,0,0,1,2,3,3][tabs.currentIndex]
                 Layout.fillWidth:true;Layout.fillHeight:true
             SplitView {
                 orientation: Qt.Horizontal
@@ -274,7 +279,7 @@ FloatingWindow {
                                 ItemEditor {
                                     id: propertyEditor; objectName: "itemEditor"
                                     visible: !!window.editingEntry && (tabs.currentIndex!==2 || !!window.selectedSeparatorId); Layout.fillWidth: true
-                                    entry: window.editingEntry; backgroundColor:window.controller.background;globalDecorations:window.revision>=0 && window.draft?window.draft.appearance.decorations||({}):({}); foreground: window.controller.foreground; accent: window.controller.accent
+                                    entry: window.editingEntry; backgroundColor:window.previewColor("background");globalDecorations:window.revision>=0 && window.draft?window.draft.appearance.decorations||({}):({}); foreground: window.previewColor("foreground"); accent: window.previewColor("accent")
                                     separatorForeground: window.separatorForeground
                                     iconRoot: window.iconRoot; revision: window.revision
                                     onChanged: window.revision++
@@ -314,16 +319,26 @@ FloatingWindow {
                 }
             }
             ScrollView {
-                id:appearanceScroll;clip:true;contentWidth:availableWidth
+                id:appearanceScroll;objectName:"appearanceScroll";clip:true;contentWidth:availableWidth
                 ColumnLayout {
                     width:appearanceScroll.availableWidth
-                    Label { text: "Розташування та довжина"; color: window.controller.foreground }
+                    StylePresetEditor {objectName:"stylePresetEditor";Layout.fillWidth:true;editor:window}
+                    Label {text:"Режим відображення";font.bold:true;color:window.controller.foreground}
+                    ComboBox {
+                        objectName:"displayModeSelector";Layout.fillWidth:true;model:["Вільна сітка","Лінійна карусель","Кругова карусель"]
+                        currentIndex:Math.max(0,["grid","linear","circular"].indexOf(window.displayMode))
+                        onActivated:{window.draft.appearance.displayMode=["grid","linear","circular"][currentIndex];window.revision++;window.cancelPlacement();}
+                    }
+                    ToolSeparator {orientation:Qt.Horizontal;Layout.fillWidth:true}
+                    CarouselSettings {Layout.fillWidth:true;editor:window;visible:window.displayMode!=="grid"}
+                    Label {visible:window.displayMode!=="circular";text: "Розташування та довжина"; color: window.controller.foreground }
                     Repeater {
                         model: [{key:"side",label:"Сторона",values:["right","left","top","bottom"],labels:["Праворуч","Ліворуч","Зверху","Знизу"]},
                                 {key:"lengthMode",label:"Довжина",values:["full","grid","custom"],labels:["На весь край","За сіткою","Власна"]},
                                 {key:"alignment",label:"Вирівнювання",values:["start","center","end"],labels:["На початку","По центру","У кінці"]}]
                         delegate: RowLayout {
                             id: option
+                            visible:window.displayMode!=="circular"
                             required property var modelData
                             Label { text: option.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
                             ComboBox {
@@ -339,31 +354,37 @@ FloatingWindow {
                                 {key:"borderWidth",label:"Зовнішня рамка, px",min:0,max:8,scale:1,defaultValue:1}]
                         delegate: RowLayout {
                             id: setting
+                            visible:modelData.key==="blockSpacing"?window.displayMode==="grid":modelData.key==="lengthPercent"?window.displayMode!=="circular" && !!window.draft && window.draft.appearance.lengthMode==="custom":true
                             required property var modelData
                             Label { text: setting.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 260 }
                             WheelSpinBox { from: setting.modelData.min; to: setting.modelData.max; editable: true; value: window.revision >= 0 && window.draft ? Math.round((window.draft.appearance[setting.modelData.key] === undefined ? setting.modelData.defaultValue : window.draft.appearance[setting.modelData.key])*setting.modelData.scale) : 0; onValueModified: { window.draft.appearance[setting.modelData.key]=value/setting.modelData.scale; window.revision++; } }
                         }
                     }
-                    MiniGridPreview { Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; page: window.draftPage; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
+                    MiniGridPreview { visible:window.displayMode==="grid"; Layout.fillWidth: true; Layout.preferredHeight: 140; config: window.draft; page: window.draftPage; revision: window.revision; foreground: window.controller.foreground; accent: window.controller.accent }
+                    ToolSeparator {orientation:Qt.Horizontal;Layout.fillWidth:true}
+                    Label {text:"Спільна рамка та декоративні фони";font.bold:true;color:window.controller.foreground}
                     CheckBox {text:"Показувати зовнішню рамку";checked:window.revision>=0 && window.draft ? window.draft.appearance.borderVisible!==false : true;onToggled:{window.draft.appearance.borderVisible=checked;window.revision++;}}
                     TextField {Layout.fillWidth:true;placeholderText:"Колір рамки #rrggbb; порожній = foreground";text:window.draft ? window.draft.appearance.borderColor||"" : "";onTextEdited:{window.draft.appearance.borderColor=text;window.revision++;}}
                     DecorationEditor {
-                        id:globalDecorations;Layout.fillWidth:true
+                        id:globalDecorations;objectName:"globalDecorationEditor";Layout.fillWidth:true
                         target:window.draft?window.draft.appearance:null;revision:window.revision
-                        foreground:window.controller.foreground;backgroundColor:window.controller.background;accent:window.controller.accent;iconRoot:window.iconRoot
+                        foreground:window.previewColor("foreground");backgroundColor:window.previewColor("background");accent:window.previewColor("accent");iconRoot:window.iconRoot
                         onChanged:window.revision++
                     }
                     RunningSettings { Layout.fillWidth:true;editor:window }
-                    Label { text: "Сітка та стиль"; color: window.controller.foreground }
+                    Label {visible:window.displayMode==="grid";text:"Геометрія сітки"; color: window.controller.foreground }
                     Repeater {
                         model: [{key:"columns",label:"Стовпчики",min:1,max:12},{key:"rows",label:"Рядки",min:1,max:40},{key:"iconSize",label:"Розмір іконок",min:16,max:128},{key:"spacing",label:"Відступи",min:0,max:48},{key:"radius",label:"Заокруглення",min:0,max:64}]
                         delegate: RowLayout {
                             id: formRow1
+                            visible:window.displayMode==="grid"
                             required property var modelData
                             Label { text: formRow1.modelData.label; color: window.controller.foreground; Layout.preferredWidth: 210 }
                             WheelSpinBox { from: formRow1.modelData.min; to: formRow1.modelData.max; editable: true; value: window.draft ? window.draft.appearance[formRow1.modelData.key] : from; onValueModified: { window.draft.appearance[formRow1.modelData.key] = value; if (formRow1.modelData.key === "radius") window.draft.appearance.followBarStyle = false; window.cell = Math.min(window.cell, window.draft.appearance.columns * window.draft.appearance.rows - 1); window.revision++; } }
                         }
                     }
+                    ToolSeparator {orientation:Qt.Horizontal;Layout.fillWidth:true}
+                    Label {text:"Спільна палітра та прозорість";font.bold:true;color:window.controller.foreground}
                     CheckBox {
                         text: "Наслідувати геометрію системної панелі (alpha, заокруглення)"
                         checked: window.revision >= 0 && window.draft ? !!window.draft.appearance.followBarStyle : true
@@ -417,7 +438,7 @@ FloatingWindow {
                     CheckBox { text: "Зона активації відповідає компактній панелі"; checked: window.draft ? window.draft.behavior.activationFollowsPanel !== false : true; onToggled: {window.draft.behavior.activationFollowsPanel=checked;window.revision++;} }
                 }
             }
-            Diagnostics { objectName:"diagnosticsPanel"; controller:window.controller;archiveOnly:tabs.currentIndex===6;active:window.visible && tabs.currentIndex===7;dirty:window.dirty }
+            Diagnostics { objectName:"diagnosticsPanel"; controller:window.controller;archiveOnly:tabs.currentIndex===5;active:window.visible && tabs.currentIndex===6;dirty:window.dirty }
             ScrollView {
                 id:generalScroll;clip:true;contentWidth:availableWidth
                 ColumnLayout {
@@ -436,7 +457,6 @@ FloatingWindow {
                     CheckBox { text: "Блокувати у повноекранному режимі"; checked: window.draft ? window.draft.behavior.blockFullscreen : true; onToggled: {window.draft.behavior.blockFullscreen=checked;window.revision++;} }
                 }
             }
-            CarouselSettings {editor:window}
             }
 
         }

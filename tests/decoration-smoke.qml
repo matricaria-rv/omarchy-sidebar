@@ -26,6 +26,7 @@ ShellRoot {
             DecorationEditor {id:editor;x:10;y:390;width:320;target:probe.appEntry;perItem:true;foreground:"#eeeeee";backgroundColor:"#202830";accent:"#ff8800";globalSettings:probe.owner.decorations;onChanged:revision++}
             RunningIndicator {id:mark;x:30;y:40;iconSize:64;entry:probe.appEntry;appearance:probe.appStyle;themeAccent:"#ff8800";hovered:true}
             AppIcon {id:appIcon;x:30;y:40;width:64;height:64;entry:probe.appEntry}
+            DecorativeImage {id:wide;x:200;y:400;width:100;height:100;config:({image:Quickshell.env("SIDEBAR_SMOKE_WIDE")});themeAccent:"#ff8800"}
             DecorativeImage {id:art;x:150;y:40;width:100;height:100;config:probe.owner.decorations.hovered;themeAccent:"#ff8800"}
             LauncherKeyScope {
                 id:inputScope;x:10;y:230;width:300;height:120;focus:session.opened
@@ -47,6 +48,8 @@ ShellRoot {
         running:true;repeat:true;interval:160
         onTriggered:{
             if(probe.stage===0){
+                probe.check(wide.ready && Math.abs(wide.fitted.height-50)<1 && Math.abs(wide.fitted.y-25)<1,"non-square decorative image lost aspect or centering");
+                probe.check(probe.pixel(wide.canvas,50,0)[3]===0 && probe.pixel(wide.canvas,50,50)[3]>200,"non-square image stretched or offset");
                 probe.check(art.ready && mark.customReady,"decoration did not load");
                 const center=probe.pixel(art.canvas,50,50),corner=probe.pixel(art.canvas,0,0);
                 probe.check(center[0]>240 && center[1]>100 && center[2]<15 && center[3]>240,"accent tint not applied");
@@ -68,6 +71,9 @@ ShellRoot {
             }else if(probe.stage===1){
                 probe.check(art.spinAngle>0,"decoration spin did not run");art.animationsEnabled=false;probe.stoppedAngle=art.spinAngle;
                 probe.check(probe.pixel(backdrop,200,200)[3]>200,"disc center stayed transparent");
+                const box=mark.children.find(child=>child.objectName==="decorationLoader");
+                const point=box.item.mapToItem(mark,box.item.width/2,box.item.height/2);
+                probe.check(Math.abs(point.x-mark.width/2)<0.01 && Math.abs(point.y-mark.height/2)<0.01,"decoration center differs from icon center");
                 const selected=Decoration.resolve(probe.appStyle,probe.appEntry,"hovered");probe.check(selected.scale===2,"individual priority lost");
                 editor.reset();probe.check(!probe.appEntry.decorations.hovered,"reset did not restore inheritance");
                 const line=radial.children[0];probe.check(probe.pixel(line,40,10)[3]>0 && probe.pixel(line,10,40)[3]===0,"radial separator did not rotate");

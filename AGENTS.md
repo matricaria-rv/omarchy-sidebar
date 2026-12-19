@@ -168,7 +168,7 @@ IPC settings має підтверджувати показ і фокус точ
   Shift release та наступний plain click. Mouse/key route використовують один launch.
 - CircularPanel не повинен створювати другий keyboard grab поруч із Sidebar.
 - Перевіряти tests/carousel.cjs, test_carousel.py та carousel-smoke; navigation/menu
-  tests мають враховувати8 розділів. Повне live приймання — CAROUSEL_TESTING.md.
+  tests мають враховувати7 розділів. Повне live приймання — CAROUSEL_TESTING.md.
 
 ## Коригування каруселей і декорації
 
@@ -186,3 +186,18 @@ IPC settings має підтверджувати показ і фокус точ
   фарбування source-in зберігає alpha. Не додавати ShaderEffect-only fallback без
   тестів software renderer. decoration-smoke перевіряє pixels/input/priority/spin.
 - Новий backend module також копіювати у smoke-backend.sh sandbox fixture.
+
+## Об’єднане оформлення/концентричні каруселі
+
+- Appearance.js.effective використовується production controller та preview однаково;
+  нові mode-specific поля додавати в JS/Python allowlists. Legacy flat keys не стирати.
+- StylePresets тільки appearance, не pages/behavior/items. Asset traversal має включати
+  усі snapshots, навіть неактивні/disabled. Не зберігати команд чи environment у preset.
+- CarouselView має власний LauncherKeyScope; preview autoFocus=false до кліку, щоб
+  не красти клавіші у форм. WASD фізичні scans Linux/XKB; arrows/QtTest fallback зберегти.
+- Concentric padding не потрапляє в JSON. Separator flush не змішує сусідні групи.
+  Fixed arc angles не залежать від cursor; rotating lines центрувати в radial band.
+- Decoration.fit зберігає aspect/center, popup state tabs мають записувати різні maps.
+- Додатково виконати appearance-smoke, tests/appearance.cjs та test_appearance.py;
+  QtTest wheel/tabs/tint перевіряє реальні GUI bindings. Для кількох Qt windows
+  активувати правильне тестове window; forceActiveFocus сам по собі його не активує.

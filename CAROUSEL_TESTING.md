@@ -33,7 +33,7 @@ repeatCommand, appearance/behavior і всі координати мають з�
 
 ## Лінійна карусель
 
-- У «Каруселі» виберіть режим і збережіть. Для right/left/top/bottom перевірте
+- У «Зовнішньому вигляді» виберіть режим і збережіть. Для right/left/top/bottom перевірте
   центрування іконки та ряду, finite/loop, 0/16/128 відступів, 16/48/128 іконки,
   анімацію 0/180/2000 мс, фон on/off, full/grid/custom довжину.
 - ЛКМ на іншій іконці вибирає/центрує, повторний ЛКМ запускає; Shift+ЛКМ запускає
@@ -55,7 +55,7 @@ repeatCommand, appearance/behavior і всі координати мають з�
 
 ## Налаштування та збереження
 
-- Пройдіть усі8 пунктів лівого меню, прокручування форм, Icon Picker та файлові діалоги.
+- Пройдіть усі7 пунктів лівого меню, прокручування форм, Icon Picker та файлові діалоги.
 - У «Програми та комірки» збережено канонічний редактор; «Групи та перегородки»
   використовує той самий редактор і властивості. Перевірте add/move/delete/preview.
 - Перемкніть усі режими й поверніться до сітки. Порівняйте порожні клітинки, pins,
@@ -87,3 +87,23 @@ systemctl --user status omarchy-sidebar.service
    center>selected>hovered>running, інші програми мають лишатися у global style.
 6. Save/restart/ZIP/import/reinstall2×: перевірте assets у icons/, всі pages/pins,
    keys Z/F10, separators/coordinates. Hidden панель не повинна крутити декорації.
+
+## Доопрацьований Appearance / rows / presets
+
+- Перевірте один selector3 modes й відсутність окремого пункту «Каруселі». Grid-only,
+  linear-only та circular-only поля не повинні показуватися в інших режимах. Спільні
+  кольори/рамка/decorations мають зберігатися, незалежні sizes/spacing/loop — теж.
+- У popup декорацій по черзі задайте всі4 стани через tabs, а не лише hover; original/
+  accent on/off, прямокутні SVG/PNG, scale/offset/rotation. Нульовий offset має однакові
+  центри іконки й фону. Перевірте theme change та per-item overrides.
+- WASD/стрілки/Shift Space після hover open, toggle open, mouse selection і page switch;
+  повторіть на українській/англійській розкладці. Enter не повинен дублювати launch.
+- Linear row на vertical/horizontal: within row, across row, sparse rows та wheel;
+  вибір не має губитися при центруванні/finite/loop.
+- Circular rows1/2/3/6, radius80/260/600, scale1/1.5/2: synchronous angular blocks,
+  holes/padding/groups, звичайні separators на всій товщині поясу, fixed boundaries
+  нерухомі. Малий радіус може зменшити effective rows; програми не зникають із JSON.
+- Edge center для left/right/top/bottom точно на доступному краї; central X/Y рухає
+  тільки hero. Перевірте системну панель/reserved area та pass-through маску після shift.
+- Create/save/load/rename/delete шаблонів, duplicate names, повторне відкриття settings,
+  save/restart/ZIP roundtrip/reinstall2×. Порівняйте pages/items/coords/keys до й після.

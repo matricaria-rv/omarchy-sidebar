@@ -1,5 +1,16 @@
 # Історія змін
 
+## Невипущене доопрацювання локальної версії — 2026-12-19
+
+- Чотири видимі вкладки декорацій, явний accent toggle, пропорційне центрування
+  прямокутних SVG/PNG й узгоджений preview масштабу/зміщення.
+- Власний focus scope каруселей, фізичний XKB WASD, навігація по/між рядами,
+  wheel по рядах/кутових блоках. Concentric1–6 синхронних кілець із збереженням груп.
+- Точний edge center, незалежні hero offsets, optional stationary arc boundaries;
+  рухомі перегородки відцентровано по всій товщині концентричного поясу.
+- Єдиний розділ Appearance/один mode selector, умовні форми, незалежні modeStyles.
+- Іменовані appearance-only presets CRUD, validation, ZIP assets, reinstall tests.
+
 ## Невипущене коригування — 2026-12-19
 
 - Єдиний hidden/open input lifecycle: mouse, wheel, keyboard одночасно, без modes.

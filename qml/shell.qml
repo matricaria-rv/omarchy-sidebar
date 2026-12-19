@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "GridLayout.js" as GridLayout
+import "Appearance.js" as Appearance
 import "WindowMatch.js" as WindowMatch
 
 ShellRoot {
@@ -40,7 +41,7 @@ ShellRoot {
     onErrorChanged: { if (error) errorState.add(error); }
     function reportError(message) { if (error === message) errorState.add(message); else error = message; }
     function clearErrors() { errorState.clear(); error = ""; }
-    readonly property var appearance: config ? config.appearance : ({})
+    readonly property var appearance: config ? Appearance.effective(config.appearance) : ({})
     readonly property var behavior: config ? config.behavior : ({})
     readonly property var items: config ? pageState.page ? pageState.page.items : [] : []
     readonly property var visibleEntries: items.map((entry,index)=>({entry:entry,sourceIndex:index})).filter(e=>e.entry.row<(appearance.rows||12) && e.entry.column<(appearance.columns||3))

@@ -541,3 +541,30 @@ accent, cached texture та NumberAnimation трансформації, без r
 DecorationEditor спільний для загального й індивідуального оформлення. decorations.py
 валідує типи/ranges/file refs і перелічує всі assets. prepare_icons копіює їх у
 hash-based icons/; ZIP використовує ту саму validation/staging/rollback транзакцію.
+
+## Об’єднане оформлення та концентричні ряди — 2026-12-19
+
+Appearance.js.effective об’єднує старі плоскі appearance з modeStyles[displayMode].
+ShellRoot використовує цей результат, тому mode-specific GUI поля керують production
+Sidebar/CircularPanel/CarouselView, а не лише preview. Appearance.set записує тільки
+allowlisted ключі поточного режиму; спільна палітра/рамка/decorations не дублюються.
+backend.validate перевіряє overrides та optional top-level stylePresets без втрати
+pages/behavior. StylePresets.js зберігає лише копію appearance; preset CRUD не торкає
+pins, per-item decorations чи keys. decorations.asset_refs обходить також snapshots,
+тому наявна import/export/managed-copy транзакція переносить їхні assets.
+
+CarouselView є LauncherKeyScope; autoFocus в runtime та explicit click focus у preview.
+KeyMap.js обробляє Qt arrows/letters і Linux XKB scans25/38/39/40 без зміни Hyprland.
+CarouselLayout.move розрізняє within/across group; shiftSlot забезпечує row/block wheel.
+ringSlots пакує canonical cell stream у кутові блоки з lane indices, flush на separator
+і padding виключно у UI. Усі lanes мають однаковий animated angle й окремі радіуси.
+rings() обмежує effective lanes/pitch за доступним радіусом; жодного видалення items.
+Рухомі separator стоять у центрі radial band, fixed boundary angles від cursor не залежать.
+orbit центрується на0/width/height для крайових положень; hero() додає окремий inset/delta.
+Native Region та renderer використовують ті самі координати без колишніх8px margins.
+
+DecorationEditor має явні4 state tabs та tint CheckBox з palette для читабельності.
+DecorativeImage визначає intrinsic aspect через bounded Image metadata й застосовує
+Decoration.fit, DPR-aware loadImage і source-in. Preview та runtime мають той самий
+центр; тест перевіряє координати й pixels несумірного SVG. Проміжні текстові шляхи
+без PNG/SVG suffix не завантажуються з filesystem при кожному натисканні клавіші.
