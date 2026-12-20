@@ -67,7 +67,7 @@ ShellRoot {
                 view.step(1);probe.check(view.selectedEntry!==null,"circular selection lost");
             }else if(probe.stage===8){
                 probe.update("carouselRadius",80);probe.update("carouselIconSize",128);
-                probe.check(view.orbit.radius>=view.heroSize/2+view.iconSize/2,"large icon overlaps center at minimum radius");
+                probe.check(view.iconSize===fakeController.appearance.iconSize,"circular mode changed shared icon size");
                 probe.update("carouselRadius",180);probe.update("carouselIconSize",48);
                 probe.update("circularPosition","center");fakeController.accent="#88ccaa";
                 probe.check(JSON.stringify({items:fakeController.items,separators:fakeController.separators})===probe.saved,"presentation mutated canonical data");

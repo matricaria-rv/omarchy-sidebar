@@ -73,7 +73,7 @@ ShellRoot {
                     probe.check(settingsWindow.draft.appearance.decorations[state].image===Quickshell.env("SIDEBAR_SMOKE_SVG") && settingsWindow.draft.appearance.decorations[state].colorMode==="accent","state tab/tint not connected: "+state);
                 }
                 probe.editor.closeDialogs();driver.wait(15);
-                probe.wheelField("carouselIconSize");probe.check(runtime.appearance.carouselIconSize===49,"linear numeric field did not update effective style");
+                probe.wheelField("shared-iconSize");probe.check(runtime.appearance.carouselIconSize===49,"shared icon size did not update effective style");
                 probe.check(!probe.find(settingsWindow.contentItem,"circularRows").visible,"circular fields leaked into linear mode");
                 probe.chooseMode(2);driver.wait(15);probe.wheelField("circularRows");probe.check(runtime.appearance.circularRows===2,"ring count field not connected");
                 probe.wheelField("heroOffsetX");probe.check(runtime.appearance.heroOffsetX===1,"hero offset field not connected");
@@ -82,27 +82,25 @@ ShellRoot {
                 (probe.find(settingsWindow.contentItem,"appearanceScroll").contentItem as Flickable).contentY=0;driver.wait(15);
                 const profiles=probe.find(settingsWindow.contentItem,"stylePresetEditor"),name=probe.find(profiles,"presetName");name.text="First";profiles.perform("create");
                 probe.check(settingsWindow.draft.stylePresets.length===1,"preset UI create failed");name.text="Renamed";profiles.perform("rename");probe.check(settingsWindow.draft.stylePresets[0].name==="Renamed","preset UI rename failed");
-                probe.update("carouselIconSize",64);profiles.perform("save");probe.update("carouselIconSize",32);profiles.perform("load");probe.check(runtime.appearance.carouselIconSize===64,"preset load not connected to runtime appearance");
+                probe.update("iconSize",64);profiles.perform("save");probe.update("iconSize",32);profiles.perform("load");probe.check(runtime.appearance.carouselIconSize===64,"preset load not connected to runtime appearance");
                 profiles.perform("remove");probe.check(settingsWindow.draft.stylePresets.length===0,"preset UI delete failed");
                 settingsWindow.visible=false;view.Window.window.requestActivate();view.forceActiveFocus();driver.wait(20);runtime.selected=0;
                 driver.keyClick(Qt.Key_D,Qt.NoModifier,1);probe.check(runtime.selected===1,"row D did not move within row");
                 driver.keyClick(Qt.Key_S,Qt.NoModifier,1);probe.check(runtime.selected===2,"row S did not move to next occupied row");
                 driver.keyClick(Qt.Key_W,Qt.NoModifier,1);probe.check(runtime.selected===0 || runtime.selected===1,"row W failed");
                 driver.mouseWheel(view,30,30,0,-120,Qt.NoButton,Qt.NoModifier,1);probe.check(runtime.selected===2,"row wheel moved icon rather than row");
-                probe.chooseMode(2);probe.update("circularRows",3);probe.update("carouselRadius",260);probe.update("carouselIconSize",48);probe.update("arcBoundarySeparators",true);
+                probe.chooseMode(2);probe.update("circularRows",3);probe.update("carouselRadius",260);probe.update("iconSize",48);probe.update("arcBoundarySeparators",true);
             }else if(probe.stage===1){
-                probe.check(view.ringLayout.count===3 && view.slots.some(s=>s.kind==="rings"),"concentric mode not connected");
-                const before=JSON.stringify(view.boundaryAngles);view.forceActiveFocus();runtime.selected=0;driver.keyClick(Qt.Key_S,Qt.NoModifier,1);probe.check(runtime.selected===1,"concentric S did not switch ring");
-                driver.keyClick(Qt.Key_D,Qt.NoModifier,1);probe.check(runtime.selected>=2,"concentric D did not rotate block");
+                probe.check(view.blockMode && view.slots.every(s=>s.kind==="block"),"concentric mode not connected");
+                const before=JSON.stringify(view.boundaryAngles);view.forceActiveFocus();runtime.selected=0;driver.keyClick(Qt.Key_S,Qt.NoModifier,1);probe.check(runtime.selected===2,"block S did not preserve local rows");
+                driver.mouseWheel(view,20,20,0,-120,Qt.NoButton,Qt.NoModifier,1);probe.check(runtime.selected===3,"wheel did not advance rectangular block");
                 probe.check(JSON.stringify(view.boundaryAngles)===before,"stationary boundaries rotated");
                 probe.update("circularPosition","right");
             }else if(probe.stage===2){
-                const line=probe.find(view,"rotating-separator-line"),point=line.mapToItem(view,line.width/2,line.height/2);
-                const radius=Math.hypot(point.x-view.orbit.x,point.y-view.orbit.y);
-                probe.check(Math.abs(radius-(view.innerRadius+view.outerRadius)/2)<0.01,"rotating separator exceeds concentric band");
+                probe.check(view.slots[0].separators.some(s=>s.id==="line"),"internal separator left rectangular block");
                 probe.check(view.orbit.x===view.width,"side circle center is not at edge");const x=view.orbit.x,hero=view.heroCenter.x;
                 probe.update("heroOffsetX",(runtime.appearance.heroOffsetX||0)-25);probe.check(view.orbit.x===x && view.heroCenter.x===hero-25,"hero offset changed circle center");
-                probe.chooseMode(1);probe.check(runtime.appearance.carouselIconSize===64,"linear style overwritten by circular style");probe.chooseMode(2);probe.update("circularPosition","center");
+                probe.chooseMode(1);probe.check(runtime.appearance.iconSize===48,"shared icon size not kept across modes");probe.chooseMode(2);probe.update("circularPosition","center");
             }else{
                 probe.check(JSON.stringify(settingsWindow.draft.pages)===probe.kept,"styles or carousel edited pinned programs");
                 view.grabToImage(result=>{probe.check(result.saveToFile("/tmp/sidebar-appearance-preview.png"),"snapshot failed");console.log("APPEARANCE_SMOKE_OK");Qt.quit();});stop();

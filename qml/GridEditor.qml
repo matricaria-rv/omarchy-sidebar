@@ -12,7 +12,7 @@ FocusScope {
     readonly property var viewSize: GridLayout.dimensions(canonicalColumns,canonicalRows,sideways)
     readonly property int columns: viewSize.columns
     readonly property int rows: viewSize.rows
-    readonly property real cellSize: editor.revision >= 0 && editor.draft ? Math.max(56, editor.draft.appearance.iconSize + 24) : 72
+    readonly property real cellSize: editor.revision >= 0 && editor.draft ? Math.max(editor.draft.appearance.iconSize,editor.draft.appearance.cellSize||editor.draft.appearance.iconSize) : 72
     readonly property real gapSize: editor.revision>=0 && editor.draft ? editor.draft.appearance.spacing : 12
     readonly property real blockSpacing: editor.revision>=0 && editor.draft && editor.draft.appearance.blockSpacing!==undefined ? editor.draft.appearance.blockSpacing : 48
     readonly property var gridExtent: GridLayout.extent(canonicalColumns,canonicalRows,sideways,pitch,gapSize,blockSpacing,editor.separators)
@@ -59,7 +59,7 @@ FocusScope {
                         width: canvas.cellSize; height: canvas.cellSize; radius: 8
                         color: canvas.editor.controller.background
                         border.color: canvas.editor.cell === canonicalIndex && !canvas.editor.selectedSeparatorId ? canvas.editor.controller.accent : Qt.rgba(canvas.editor.controller.foreground.r,canvas.editor.controller.foreground.g,canvas.editor.controller.foreground.b,0.35)
-                        AppIcon { anchors.centerIn: parent; width: parent.width - 16; height: parent.height - 16; visible: !!cell.entry; entry: cell.entry; iconRoot: canvas.editor.iconRoot; revision: canvas.editor.revision }
+                        AppIcon { anchors.centerIn: parent; width:canvas.editor.draft?canvas.editor.draft.appearance.iconSize:48;height:width; visible: !!cell.entry; entry: cell.entry; iconRoot: canvas.editor.iconRoot; revision: canvas.editor.revision }
                         MouseArea {
                             id: cellMouse
                             anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton; hoverEnabled: true

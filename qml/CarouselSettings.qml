@@ -26,15 +26,15 @@ ColumnLayout {
         CheckBox {palette.windowText:settings.editor.controller.foreground;text:"Показувати фон каруселі";checked:settings.value("carouselBackground",true);onToggled:settings.update("carouselBackground",checked)}
         CheckBox {palette.windowText:settings.editor.controller.foreground;objectName:"arcBoundarySeparators";visible:settings.mode==="circular";text:"Нерухомі перегородки на краях дуги";checked:settings.value("arcBoundarySeparators",false);onToggled:settings.update("arcBoundarySeparators",checked)}
         Repeater {
-            model:[{key:"circularRows",label:"Концентричні ряди",min:1,max:6,fallback:1},{key:"heroOffsetX",label:"Зміщення центральної X, px",min:-600,max:600,fallback:0},{key:"heroOffsetY",label:"Зміщення центральної Y, px",min:-600,max:600,fallback:0},{key:"carouselRadius",label:"Радіус, px",min:80,max:600,fallback:180},{key:"carouselIconSize",label:"Іконки, px",min:16,max:128,fallback:48},{key:"carouselSpacing",label:"Відступи, px",min:0,max:128,fallback:16},{key:"carouselDuration",label:"Анімація, мс",min:0,max:2000,fallback:180}]
+            model:[{key:"circularRows",label:"Рядків у блоці",min:1,max:6,fallback:1},{key:"heroOffsetX",label:"Зміщення центральної X, px",min:-600,max:600,fallback:0},{key:"heroOffsetY",label:"Зміщення центральної Y, px",min:-600,max:600,fallback:0},{key:"circularOuterDiameter",label:"Зовнішній діаметр (0 = авто)",min:0,max:4096,fallback:0},{key:"circularInnerDiameter",label:"Внутрішній діаметр (-1 = авто)",min:-1,max:4095,fallback:-1},{key:"circularRadialPosition",label:"Радіальне положення, %",min:0,max:100,fallback:50},{key:"circularAngularOffset",label:"Кутове зміщення, °",min:-360,max:360,fallback:0},{key:"carouselDuration",label:"Анімація, мс",min:0,max:2000,fallback:180}]
             delegate:RowLayout {
                 id:row;required property var modelData
-                visible:settings.mode==="circular" || ["carouselIconSize","carouselSpacing","carouselDuration"].includes(modelData.key)
+                visible:settings.mode==="circular" || modelData.key==="carouselDuration"
                 Label {text:row.modelData.label;color:settings.editor.controller.foreground;Layout.preferredWidth:200}
                 WheelSpinBox {objectName:row.modelData.key;editable:true;from:row.modelData.min;to:row.modelData.max;value:settings.value(row.modelData.key,row.modelData.fallback);onValueModified:settings.update(row.modelData.key,value)}
             }
         }
-        Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;color:settings.editor.controller.foreground;text:"ЛКМ вибирає і центрує іконку; повторний ЛКМ запускає. Shift+ЛКМ запускає повторно одразу. WASD / стрілки — вибір, пробіл / Enter — запуск. Порожні комірки та заголовки залишаються у стрічці; навігація пропускає їх. Редагування координат і груп — у канонічній сітці."}
+        Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;color:settings.editor.controller.foreground;text:"ЛКМ вибирає і центрує іконку; повторний ЛКМ запускає. Shift+ЛКМ запускає повторно одразу. WASD / стрілки — вибір, пробіл / Enter — запуск. Багаторядна кругова карусель обертає прямокутні блоки цілком. Іконки можна залишати вертикальними. Відстань між блоками задається у спільних відступах. Порожні комірки та заголовки зберігаються; навігація пропускає їх. Редагування координат і груп — у канонічній сітці."}
         Loader {
             Layout.fillWidth:true;Layout.preferredHeight:360
             active:settings.visible && !!settings.editor.draft

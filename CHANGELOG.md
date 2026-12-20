@@ -1,5 +1,16 @@
 # Історія змін
 
+## Невипущені прямокутні блоки та спільна геометрія — 2026-12-20
+
+- Багаторядна кругова карусель обертає цілі прямокутні блоки, без перепакування
+  внутрішньої сітки. Sparse cells, padding та internal/boundary separators збережені.
+- Незалежний icon rotation/counter-rotation; один animated cursor для цілих блоків.
+- Спільні iconSize/cellSize/spacing/blockSpacing для всіх режимів і редактора;
+  legacy per-mode sizes лишаються збереженими, але не перевизначають спільні.
+- Незалежні outer/inner diameters, radial position%, angular offset, block gaps;
+  UI, native mask, шаблони, validation та ZIP/reinstall roundtrip узгоджені.
+- Додано rigid-distance/canonical-layout та production Qt regression probes.
+
 ## Невипущене доопрацювання локальної версії — 2026-12-19
 
 - Чотири видимі вкладки декорацій, явний accent toggle, пропорційне центрування

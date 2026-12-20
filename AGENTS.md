@@ -201,3 +201,18 @@ IPC settings має підтверджувати показ і фокус точ
 - Додатково виконати appearance-smoke, tests/appearance.cjs та test_appearance.py;
   QtTest wheel/tabs/tint перевіряє реальні GUI bindings. Для кількох Qt windows
   активувати правильне тестове window; forceActiveFocus сам по собі його не активує.
+
+## Прямокутні блоки та спільна геометрія
+
+- Runtime multi-row circle використовує BlockCarousel.blocks, не ringSlots. Не
+  перепаковувати cells за кількістю кілець: зберігати canonical rows/columns/holes.
+- Loader блока виконує єдиний rotation/translation. Internal separators/text
+  обертаються як частина блока; radial boundary labels лишаються upright. Іконки
+  компенсують лише rotation блока при вимкненому carouselRotateIcons.
+- Shared sizes мають precedence над legacy per-mode sizes у Appearance.effective.
+  Не видаляти legacy JSON keys. Cell geometry й icon artwork — різні розміри.
+- Outer/inner diameters і radial interpolation незалежні; mask envelope включає
+  bounds блоків поза фоном. Не приховувати невдалу геометрію автоматичним shrink icons.
+- Виконувати tests/blocks.cjs, test_block_geometry.py та blocks-smoke, включно з
+  pairwise pixel distances/rotation flags. Qt binding transitions мають guards для
+  legacy slots без before/after/separators. Перед push звірити remote й Git state.

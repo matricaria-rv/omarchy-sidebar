@@ -18,7 +18,8 @@ PanelWindow {
     readonly property string side: circular && a.circularPosition!=="center" ? (a.circularPosition||"right") : a.side || "right"
     readonly property bool sideways: GridLayout.horizontal(side)
     readonly property var viewSize: GridLayout.dimensions(a.columns||3,a.rows||12,sideways)
-    readonly property real pitch: (a.iconSize||48)+(a.spacing||0)
+    readonly property real cellSize:Math.max(a.iconSize||48,a.cellSize||a.iconSize||48)
+    readonly property real pitch: cellSize+(a.spacing||0)
     readonly property real pad: (a.spacing||0)+(a.borderWidth===undefined?1:a.borderWidth)
     readonly property bool multiplePages: !!controller.config && controller.config.pages.length>1
     readonly property real pageReserve: multiplePages ? (sideways ? 160 : 28) : 0
@@ -27,12 +28,12 @@ PanelWindow {
     readonly property var gridExtent: GridLayout.extent(a.columns||3,a.rows||12,sideways,pitch,a.spacing||0,blockSpacing,controller.separators)
     readonly property real gridWidth: gridExtent.width
     readonly property real gridHeight: gridExtent.height
-    readonly property real crossSize: linear ? (a.carouselUnit==="row" ? (a.columns||3)*((a.carouselIconSize||48)+(a.carouselSpacing===undefined?16:a.carouselSpacing)) : (a.carouselIconSize||48))+2*pad : (sideways ? gridHeight : gridWidth)+2*pad
+    readonly property real crossSize: linear ? (a.carouselUnit==="row" ? (a.columns||3)*(cellSize+(a.spacing||0)) : cellSize)+2*pad : (sideways ? gridHeight : gridWidth)+2*pad
     readonly property var monitor: Hyprland.monitorFor(screen)
     readonly property bool blocked: !controller.ready || !!(b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
     readonly property bool opened: !!screen && controller.mode!=="hidden" && controller.activeScreen===screen.name && !blocked
     readonly property real availableLength: sideways ? width : height
-    readonly property real linearPitch:Math.max(a.carouselIconSize||48,controller.separators.reduce((size,s)=>s.displayMode && s.displayMode!=="line" && s.text?Math.max(size,(s.fontSize||14)+8):size,0))+(a.carouselSpacing===undefined?16:a.carouselSpacing)
+    readonly property real linearPitch:Math.max(cellSize,controller.separators.reduce((size,s)=>s.displayMode && s.displayMode!=="line" && s.text?Math.max(size,(s.fontSize||14)+8):size,0))+(a.spacing||0)+(a.carouselUnit==="row"?(a.blockSpacing===undefined?48:a.blockSpacing):0)
     readonly property real linearLength:linear?Carousel.slots(controller.items,controller.separators.concat(GridLayout.automatic(controller.separators,a.columns||3,a.rows||12,false,a)),a.columns||3,a.rows||12,a.carouselUnit||"icon").length*linearPitch:0
     readonly property real surfaceLength: GridLayout.length(availableLength,(linear?linearLength:sideways?gridWidth:gridHeight)+2*pad+footer,a.lengthMode||"full",a.lengthPercent||70)
     readonly property real lengthOffset: GridLayout.offset(availableLength,surfaceLength,a.alignment||"center")
@@ -74,9 +75,9 @@ PanelWindow {
         const pos=GridLayout.pixel(item.row,item.column,panel.a.columns||3,panel.sideways,panel.pitch,panel.a.spacing||0,panel.blockSpacing,panel.controller.separators);
         const x=pos.x, y=pos.y;
         if(x<view.contentX) view.contentX=x;
-        else if(x+(panel.a.iconSize||48)>view.contentX+gridScroll.availableWidth) view.contentX=Math.max(0,x+(panel.a.iconSize||48)-gridScroll.availableWidth);
+        else if(x+panel.cellSize>view.contentX+gridScroll.availableWidth) view.contentX=Math.max(0,x+panel.cellSize-gridScroll.availableWidth);
         if(y<view.contentY) view.contentY=y;
-        else if(y+(panel.a.iconSize||48)>view.contentY+gridScroll.availableHeight) view.contentY=Math.max(0,y+(panel.a.iconSize||48)-gridScroll.availableHeight);
+        else if(y+panel.cellSize>view.contentY+gridScroll.availableHeight) view.contentY=Math.max(0,y+panel.cellSize-gridScroll.availableHeight);
     }
     onOpenedChanged: { hideTimer.stop();openTimer.stop();if(opened) Qt.callLater(panel.scrollSelected); }
     onSideChanged: { if(opened) Qt.callLater(panel.scrollSelected); }
@@ -138,14 +139,14 @@ PanelWindow {
                                 readonly property var entry: modelData.entry
                                 readonly property var pos: GridLayout.pixel(entry.row,entry.column,panel.a.columns||3,panel.sideways,panel.pitch,panel.a.spacing||0,panel.blockSpacing,panel.controller.separators)
                                 x: pos.x; y: pos.y
-                                width: panel.a.iconSize||48; height: width
+                                width:panel.cellSize;height:width
                                 RunningIndicator {
-                                    anchors.fill:parent;iconSize:cell.width;appearance:panel.a;themeAccent:panel.controller.accent;entry:cell.entry;iconRoot:panel.controller.iconRoot;animationsEnabled:panel.opened
+                                    anchors.centerIn:parent;iconSize:panel.a.iconSize||48;appearance:panel.a;themeAccent:panel.controller.accent;entry:cell.entry;iconRoot:panel.controller.iconRoot;animationsEnabled:panel.opened
                                     running:panel.a.showRunning!==false && panel.controller.isRunning(cell.entry)
                                     hovered:hit.containsMouse
                                     selected:panel.controller.selected===cell.sourceIndex
                                 }
-                                AppIcon { anchors.fill: parent; anchors.margins: 2; entry: cell.entry; iconRoot: panel.controller.iconRoot }
+                                AppIcon { anchors.centerIn:parent;width:panel.a.iconSize||48;height:width; entry: cell.entry; iconRoot: panel.controller.iconRoot }
                                 Text { anchors.right: parent.right; anchors.top: parent.top; text: "!"; color: "#bd7777"; visible: panel.controller.isUnavailable(cell.entry) }
                                 LauncherMouseArea { id:hit;anchors.fill:parent;onLaunchRequested:forceNew=>panel.controller.launch(cell.sourceIndex,forceNew) }
                                 ToolTip.visible: hit.containsMouse; ToolTip.text: entry.name+(panel.controller.isUnavailable(cell.entry) ? " — недоступно" : "")

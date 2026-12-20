@@ -30,7 +30,7 @@ ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
-    'modeStyles':{},'circularRows':1,'arcBoundarySeparators':False,'heroOffsetX':0,'heroOffsetY':0,'decorations':{},'circularBackgroundShape':'disc','carouselRotateIcons':False,'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
+    'cellSize':0,'circularOuterDiameter':0,'circularInnerDiameter':-1,'circularRadialPosition':50,'circularAngularOffset':0,'modeStyles':{},'circularRows':1,'arcBoundarySeparators':False,'heroOffsetX':0,'heroOffsetY':0,'decorations':{},'circularBackgroundShape':'disc','carouselRotateIcons':False,'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
     'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
     'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,'borderVisible':True,'borderColor':'',
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
@@ -60,7 +60,7 @@ def validate(value):
               'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000),
               'borderWidth':(0,8),'lengthPercent':(1,100),'autoSeparatorLength':(1,100),
               'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1),'blockSpacing':(0,128),
-              'circularRows':(1,6),'heroOffsetX':(-600,600),'heroOffsetY':(-600,600),'carouselRadius':(80,600),'carouselIconSize':(16,128),'carouselSpacing':(0,128),'carouselDuration':(0,2000),
+              'cellSize':(0,256),'circularOuterDiameter':(0,4096),'circularInnerDiameter':(-1,4095),'circularRadialPosition':(0,100),'circularAngularOffset':(-360,360),'circularRows':(1,6),'heroOffsetX':(-600,600),'heroOffsetY':(-600,600),'carouselRadius':(80,600),'carouselIconSize':(16,128),'carouselSpacing':(0,128),'carouselDuration':(0,2000),
               'runningLength':(1,100),'runningThickness':(1,8),'runningOpacity':(0,1)}
     for group in ('appearance', 'behavior'):
         for key, val in result[group].items():
@@ -94,10 +94,13 @@ def validate(value):
         b[key] = normalize_shortcut(b[key])
     if b['toggleKey'] == b['settingsKey']:
         raise ValueError('Shortcuts must differ')
+    outer=result['appearance']['circularOuterDiameter'];inner=result['appearance']['circularInnerDiameter']
+    if outer and outer<64:raise ValueError('Зовнішній діаметр: 0 (авто) або від64 px.')
+    if outer and inner>=outer:raise ValueError('Внутрішній діаметр має бути меншим за зовнішній.')
     styles=result['appearance']['modeStyles']
     mode_keys={
         'linear':{'carouselUnit','carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground'},
-        'circular':{'carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground','carouselRadius','circularPosition','circularBackgroundShape','carouselRotateIcons','circularRows','arcBoundarySeparators','heroOffsetX','heroOffsetY'}}
+        'circular':{'carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground','carouselRadius','circularPosition','circularBackgroundShape','carouselRotateIcons','circularRows','arcBoundarySeparators','heroOffsetX','heroOffsetY','circularOuterDiameter','circularInnerDiameter','circularRadialPosition','circularAngularOffset'}}
     if not isinstance(styles,dict) or styles.keys()-mode_keys.keys():raise ValueError('Invalid modeStyles')
     for mode,overrides in styles.items():
         if not isinstance(overrides,dict) or overrides.keys()-mode_keys[mode]:raise ValueError('Invalid mode style fields')

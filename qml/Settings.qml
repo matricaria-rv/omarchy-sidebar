@@ -329,6 +329,7 @@ FloatingWindow {
                         currentIndex:Math.max(0,["grid","linear","circular"].indexOf(window.displayMode))
                         onActivated:{window.draft.appearance.displayMode=["grid","linear","circular"][currentIndex];window.revision++;window.cancelPlacement();}
                     }
+                    SharedGeometrySettings {Layout.fillWidth:true;editor:window}
                     ToolSeparator {orientation:Qt.Horizontal;Layout.fillWidth:true}
                     CarouselSettings {Layout.fillWidth:true;editor:window;visible:window.displayMode!=="grid"}
                     Label {visible:window.displayMode!=="circular";text: "Розташування та довжина"; color: window.controller.foreground }
@@ -350,7 +351,6 @@ FloatingWindow {
                     }
                     Repeater {
                         model: [{key:"lengthPercent",label:"Власна довжина, %",min:1,max:100,scale:1,defaultValue:70},
-                                {key:"blockSpacing",label:"Відстань між блоками, px",min:0,max:128,scale:1,defaultValue:48},
                                 {key:"borderWidth",label:"Зовнішня рамка, px",min:0,max:8,scale:1,defaultValue:1}]
                         delegate: RowLayout {
                             id: setting
@@ -374,7 +374,7 @@ FloatingWindow {
                     RunningSettings { Layout.fillWidth:true;editor:window }
                     Label {visible:window.displayMode==="grid";text:"Геометрія сітки"; color: window.controller.foreground }
                     Repeater {
-                        model: [{key:"columns",label:"Стовпчики",min:1,max:12},{key:"rows",label:"Рядки",min:1,max:40},{key:"iconSize",label:"Розмір іконок",min:16,max:128},{key:"spacing",label:"Відступи",min:0,max:48},{key:"radius",label:"Заокруглення",min:0,max:64}]
+                        model: [{key:"radius",label:"Заокруглення",min:0,max:64}]
                         delegate: RowLayout {
                             id: formRow1
                             visible:window.displayMode==="grid"

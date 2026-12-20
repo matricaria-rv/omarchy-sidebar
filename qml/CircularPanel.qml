@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "BlockCarousel.js" as Blocks
 
 PanelWindow {
     id:panel
@@ -13,8 +14,8 @@ PanelWindow {
     readonly property var monitor:Hyprland.monitorFor(screen)
     readonly property bool blocked:!controller.ready || !!(b.blockFullscreen && monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
     visible:a.displayMode==="circular" && controller.mode!=="hidden" && !!screen && controller.activeScreen===screen.name && !blocked
-    implicitWidth:Math.min(screen?screen.width:700,(a.carouselRadius||180)*2+(a.carouselIconSize||48)*2+32)
-    implicitHeight:Math.min(screen?screen.height:700,(a.carouselRadius||180)*2+(a.carouselIconSize||48)*2+64)
+    implicitWidth:Math.min(screen?screen.width:700,Blocks.preferredSize(a,controller.separators))
+    implicitHeight:Math.min(screen?screen.height:700,Blocks.preferredSize(a,controller.separators))
     anchors {left:panel.position==="left";right:panel.position==="right";top:panel.position==="top";bottom:panel.position==="bottom"}
     exclusionMode:ExclusionMode.Normal
     exclusiveZone:0
@@ -24,8 +25,8 @@ PanelWindow {
     WlrLayershell.keyboardFocus:visible?WlrKeyboardFocus.Exclusive:WlrKeyboardFocus.None
     readonly property var view:carouselLoader.item as CarouselView
     readonly property var orbit:view?view.orbit:({x:0,y:0,radius:0})
-    readonly property real outerRadius:view?view.outerRadius:0
-    readonly property real innerRadius:view && a.circularBackgroundShape==="ring"?view.innerRadius:0
+    readonly property real outerRadius:view?view.circleGeometry.maskOuter:0
+    readonly property real innerRadius:view && a.circularBackgroundShape==="ring"?view.circleGeometry.maskInner:0
     mask:Region {
         Region {
             x:panel.orbit.x-panel.outerRadius;y:panel.orbit.y-panel.outerRadius

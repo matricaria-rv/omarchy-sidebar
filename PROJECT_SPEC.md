@@ -399,3 +399,17 @@ windowClass/cell та running indicators не змінюються. Нове в�
   Shared поля не дублювати; independent modeStyles з legacy fallback.
 - Optional stylePresets: stable id/name/appearance, CRUD, snapshot тільки оформлення,
   не pages/behavior/pinned entries. Bounds32, validation, backup й переносні assets.
+
+## Прямокутні кругові блоки та спільні розміри — 2026-12-20
+
+- circularRows>1 означає прямокутники canonical columns×circularRows, а не променеві
+  lanes. Порожні комірки/внутрішні перегородки збережені; padding лише UI. Transform
+  задається Loader блока, іконки незалежно компенсують його rotation за перемикачем.
+- iconSize, cellSize (0 auto, min icon), spacing, blockSpacing спільні для всіх views.
+  Старі carouselIconSize/Spacing поля лишаються в JSON для сумісності, без precedence.
+- circularOuterDiameter:0 auto або64–4096; circularInnerDiameter:-1 auto або0–4095;
+  explicit inner<outer. circularRadialPosition:0–100%, circularAngularOffset:±360°.
+- Geometry/frame/hit mask використовують один BlockCarousel.geometry. Фон і radial
+  position незалежні; маска охоплює також блоки поза фоном. Viewport clamping не
+  переписує requested config і не стирає items. Icon size не зменшується автоматично.
+- Шаблони appearance зберігають усі параметри; програми/pages/keys не змінюються.

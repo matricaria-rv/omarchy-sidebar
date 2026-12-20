@@ -107,3 +107,18 @@ systemctl --user status omarchy-sidebar.service
   тільки hero. Перевірте системну панель/reserved area та pass-through маску після shift.
 - Create/save/load/rename/delete шаблонів, duplicate names, повторне відкриття settings,
   save/restart/ZIP roundtrip/reinstall2×. Порівняйте pages/items/coords/keys до й після.
+
+## Прямокутні блоки — 2026-12-20
+
+1. Circular rows2/3/6 × canonical columns2/3/4: заповніть частину клітинок, лишіть
+   holes, internal line/text та boundary separator. Перевірте rigid rectangle на
+   кількох кутах, неповний останній блок, wheel/WASD/Page switch, finite/loop.
+2. Icon rotation on/off: centers cells не змінюються; artwork або лишається upright,
+   або обертається разом із блоком. Внутрішні лінії/заголовки рухаються тим самим transform.
+3. Shared icon48/64, cell0/80, spacing0/12/48, block gap0/48/128: grid/editor/linear/
+   circle повинні використовувати однакові значення. Перевірте Glow/Shift+click/launch.
+4. Outer800/1000, inner0/200/400, auto0/-1, radial0/25/50/100%, angular-90/0/+90°;
+   статичні межі дуги не рухаються. Всі5 positions, reserved system bar, scale/hotplug.
+   Незалежна геометрія може навмисно вивести блок за фон або viewport — config не обрізається.
+5. Templates create/save/load, restart, ZIP/import, reinstall2×: звірте geometry/pins/
+   source coordinates/separators/Z/F10. Перевірте маску блоків поза кільцем у Hyprland.

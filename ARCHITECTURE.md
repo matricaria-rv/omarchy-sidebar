@@ -568,3 +568,29 @@ DecorativeImage визначає intrinsic aspect через bounded Image metad
 Decoration.fit, DPR-aware loadImage і source-in. Preview та runtime мають той самий
 центр; тест перевіряє координати й pixels несумірного SVG. Проміжні текстові шляхи
 без PNG/SVG suffix не завантажуються з filesystem при кожному натисканні клавіші.
+
+## Жорсткі прямокутні блоки — 2026-12-20
+
+BlockCarousel.js є pure presentation module. blocks() вибирає fixed-height зрізи
+канонічних рядків, додає localRow/localColumn/sourceIndex і padding без запису JSON.
+Внутрішні перегородки отримують локальну позицію; boundary entries прив’язані до
+проміжку перед/після блока. metrics() спільно задає cell/pitch/text gap/rectangle.
+CarouselView Loader має block width/height, orbit translation і rotation(angle+90).
+Дочірні AppIcon мають0 або -parentRotation залежно від carouselRotateIcons, тоді як
+внутрішні лінії/текст лишаються частиною єдиного блока. Pairwise distances invariant.
+Blocks.advance/move забезпечують whole-block wheel та visual keyboard selection.
+Single-icon circle і linear views зберігають окреме представлення.
+
+Appearance.effective завжди бере iconSize/cellSize/spacing/blockSpacing з canonical
+shared keys; legacy modeStyles розміри збережені як дані, але не мають precedence.
+Alias setter carouselIconSize/Spacing записує canonical shared keys. SharedGeometrySettings
+є єдиною GUI-формою цих параметрів. Sidebar/GridEditor center icons усередині комірок.
+Лінійний ряд враховує blockSpacing; GridLayout отримує cell-based pitch без зміни coords.
+
+geometry() незалежно обчислює outer/inner radius та radial interpolation; diameter0/-1
+зберігає auto/legacy radius fallback. Viewport caps фону не переписують config. Radius
+діапазон не зменшує самі іконки. preferredSize використовується CircularPanel; input
+ellipse/annulus envelope враховує і повний block diagonal, щоб icons поза фоном були
+доступні. Angular offset впливає на блоки/звичайні межі, fixed arc boundaries незмінні.
+Python validation і snapshot validation дозволяють ті самі поля, тому чинні save/ZIP/
+backup/reinstall транзакції зберігають геометрію і всі старі дані.

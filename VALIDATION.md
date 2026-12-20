@@ -1,5 +1,34 @@
 # Перевірки Omarchy Sidebar
 
+## Прямокутні блоки та незалежна геометрія — 2026-12-20
+
+- `scripts/check.sh`: **157 Python-тестів**, Node navigation/layout/v05/v051/carousel/
+  appearance/decorations плюс **450** нових rectangular sparse/padding cases. Bash/
+  Python syntax та строгий qmllint пройшли, лише Info про динамічний PanelWindow backend.
+- Нові4 Python-тести перевіряють read-only legacy load, збереження старих per-mode
+  keys, нові shared/diameter/radial/angular поля, snapshot/JSON/ZIP roundtrip, bounds/
+  cross-diameter validation без запису при помилці та integrated reinstall2× без втрати
+  pins/separators/keys/templates.
+- `blocks-smoke`: production CarouselView/BlockCarousel, actual mapped pixel distances
+  у rotated blocks, cells/holes/internal/boundary separator membership, whole-block
+  navigation, icon world rotation on/off, diameter/position/angle, shared sizes у
+  linear/circular та unchanged source JSON. `BLOCKS_SMOKE_OK`.
+- PNG із synthetic fixture візуально оглянуто: верхній3×2 sparse блок і повернутий
+  блок праворуч мають внутрішню сітку та свої лінії/заголовки. Рухомі заголовки
+  обертаються з блоком; artwork може залишатися upright. Snapshot не у Git.
+- Пройшли appearance, carousel, settings, decoration, editor-input, picker, errors,
+  v05/v051, launch-input Qt probes, backend bridge4 варіанти, session recovery/circuit/
+  hidden. У фінальних UI logs немає TypeError/ReferenceError/Binding loop/Unable to assign.
+  Усунуто transient binding error при перемиканні legacy slots без before/after.
+- Нові GUI поля мають одну групу shared sizes; legacy carousel size поля не стираються,
+  але canonical sizes мають precedence. Властивості separator лишаються спільними.
+- `hyprctl -j version`: `Couldn't set socket timeout (2)`. Native Hyprland/layer masks,
+  monitor scaling, reserved space, фізичні input та довгий idle не перевірені графічно;
+  сценарії у CAROUSEL_TESTING.md. Реальний config/Hyprland/service не змінювалися.
+- За навмисно малого кола/великого блока чи крайніх радіальних значень можливе
+  накладання/viewport clipping. Розміри іконок не зменшуються приховано, JSON items
+  збережені; ці випадки описані як геометричне обмеження, а не «успішний» layout.
+
 ## Інтеграція параметрів оформлення та рядів — 2026-12-19
 
 - `scripts/check.sh`: **153 Python-тести**, syntax checks, строгий qmllint (лише
