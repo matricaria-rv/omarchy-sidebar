@@ -11,7 +11,8 @@ for layout in 'repository with spaces' '.local/share/omarchy-sidebar'; do
   shell_dir="$test_dir/$layout/qml"
   mkdir -p "$shell_dir" "$test_dir/$layout/scripts" "$test_dir/$layout/config"
   cp "$project_dir/scripts/backend.py" "$test_dir/$layout/scripts/backend.py"
-  cp "$project_dir/scripts/launching.py" "$project_dir/scripts/backup_archive.py" "$project_dir/scripts/diagnostics.py" "$project_dir/scripts/decorations.py" "$test_dir/$layout/scripts/"
+  cp "$project_dir/scripts/launching.py" "$project_dir/scripts/backup_archive.py" "$project_dir/scripts/diagnostics.py" "$project_dir/scripts/decorations.py" "$project_dir/scripts/config_migration.py" "$project_dir/scripts/localization.py" "$test_dir/$layout/scripts/"
+  cp -r "$project_dir/qml/locales" "$shell_dir/"
   cp "$project_dir/qml/BackendProcess.qml" "$shell_dir/"
   sed '/import "..\/qml"/d' "$project_dir/tests/backend-smoke.qml" > "$shell_dir/shell.qml"
   for initial_columns in 3 4; do

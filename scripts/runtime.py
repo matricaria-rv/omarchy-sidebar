@@ -12,10 +12,11 @@ import shutil
 import signal
 import subprocess
 import sys
+from localization import translate
 import threading
 import time
 
-VERSION = '0.5.1'
+VERSION = '1.0.0'
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home()/'.local/state'))) / 'omarchy-sidebar'
 RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR', str(STATE))) / 'omarchy-sidebar'
@@ -241,7 +242,7 @@ def focus_settings(request_id, using_lua=False):
         clients = hypr_json('clients')
         if not isinstance(clients, list): raise ValueError('Invalid Hyprland clients response')
         matches = [client for client in clients if isinstance(client, dict)
-                   and client.get('pid') == pid and client.get('title') == SETTINGS_TITLE
+                   and client.get('pid') == pid and client.get('title') in (SETTINGS_TITLE, 'Omarchy Sidebar — Settings')
                    and client.get('mapped', True)]
         if len(matches) > 1: raise RuntimeError('Multiple settings clients; refusing ambiguous activation')
         if matches:
@@ -323,4 +324,4 @@ if __name__ == '__main__':
         sys.exit(130)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
         logger().error('command failed: %s', error)
-        print('omarchy-sidebar: '+str(error), file=sys.stderr); sys.exit(1)
+        print('omarchy-sidebar: '+translate(error), file=sys.stderr); sys.exit(1)

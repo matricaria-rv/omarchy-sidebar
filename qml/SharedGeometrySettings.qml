@@ -7,11 +7,11 @@ import "Appearance.js" as Appearance
 GroupBox {
     id:group
     required property var editor
-    title:"Спільні розміри та відступи всіх режимів"
+    title:I18n.tr("Grid sizes and spacing")
     label:Label{text:group.title;color:group.editor.controller.foreground;wrapMode:Text.WordWrap}
     contentItem:ColumnLayout {
         Repeater {
-            model:[{key:"columns",label:"Стовпчики сітки / блока",min:1,max:12,fallback:3},{key:"rows",label:"Рядки канонічної сітки",min:1,max:40,fallback:12},{key:"iconSize",label:"Іконки, px",min:16,max:128,fallback:48},{key:"cellSize",label:"Комірка, px (0 = авто)",min:0,max:256,fallback:0},{key:"spacing",label:"Між комірками, px",min:0,max:48,fallback:12},{key:"blockSpacing",label:"Між блоками, px",min:0,max:128,fallback:48}]
+            model:[{key:"columns",label:I18n.tr("Стовпчики сітки / блока"),min:1,max:12,fallback:3},{key:"rows",label:I18n.tr("Рядки канонічної сітки"),min:1,max:40,fallback:12},{key:"iconSize",label:I18n.tr("Іконки, px"),min:16,max:128,fallback:48},{key:"cellSize",label:I18n.tr("Комірка, px (0 = авто)"),min:0,max:256,fallback:0},{key:"spacing",label:I18n.tr("Між комірками, px"),min:0,max:48,fallback:12},{key:"blockSpacing",label:I18n.tr("Між блоками, px"),min:0,max:128,fallback:48}]
             delegate:RowLayout {
                 id:row;required property var modelData
                 Label {text:row.modelData.label;color:group.editor.controller.foreground;Layout.fillWidth:true}
@@ -22,6 +22,6 @@ GroupBox {
                 }
             }
         }
-        Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;color:group.editor.controller.foreground;text:"Комірка не менша за іконку. Усі режими та шаблони використовують ці самі значення. Властивості перегородок спільні й редагуються в «Групи та перегородки»."}
+        Label {Layout.fillWidth:true;wrapMode:Text.WordWrap;color:group.editor.controller.foreground;text:I18n.tr("Grid cells cannot be smaller than icons. Presets use the same values. Edit separator properties under Groups and separators.")}
     }
 }

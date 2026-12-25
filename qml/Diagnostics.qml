@@ -48,9 +48,9 @@ Item {
             id:body;width:pageScroll.availableWidth
     RowLayout {
         visible:!panel.archiveOnly
-        Button { text:"Оновити";enabled:!panel.busy;onClicked:panel.send("diagnostics",null) }
-        Button { text:"Копіювати звіт";onClicked:Quickshell.clipboardText=panel.diagnosticText() }
-        Button { text:"Перезапустити…";enabled:!panel.busy;onClicked:restartConfirm.open() }
+        Button { text:I18n.tr("Оновити");enabled:!panel.busy;onClicked:panel.send("diagnostics",null) }
+        Button { text:I18n.tr("Копіювати звіт");onClicked:Quickshell.clipboardText=panel.diagnosticText() }
+        Button { text:I18n.tr("Перезапустити…");enabled:!panel.busy;onClicked:restartConfirm.open() }
         BusyIndicator { running:panel.busy;Layout.preferredWidth:28;Layout.preferredHeight:28 }
     }
     ScrollView {
@@ -61,35 +61,35 @@ Item {
             color:panel.controller.foreground
             text: {
                 const r=panel.report,u=panel.uiState;
-                return "Sidebar: "+(r.version||"…")+"  Quickshell: "+(r.quickshell||"…")+"  Python: "+(r.python||"…")+"  Hyprland: "+(r.hyprland||"…")+"\n"+
-                    "Основний процес: працює ("+(u.main?"готовий":"очікує backend")+")"+"; backend: "+(u.backend?"працює":"зупинений")+"; systemd: "+(r.service||"…")+"\n"+
-                    "Uptime: "+(r.uptimeSeconds===null?"невідомо":r.uptimeSeconds||0)+" s; відновлення backend: "+u.backendRestarts+"; активні помилки: "+u.errors+"\n"+
-                    "Інтеграція: "+(r.integration||"…")+"\nКлавіші: "+(r.toggleKey||"")+" / "+(r.settingsKey||"")+"\n"+
-                    "Тема: "+(r.themeSource||"…")+"\nbackground "+(r.background||"")+"; accent "+(r.accent||"")+"; foreground "+(r.foreground||"");
+                return "Sidebar: "+(r.version||"…")+"  Quickshell: "+(r.quickshell||"…")+"  Python: "+(r.python||"…")+"  Hyprland: "+I18n.message(r.hyprland||"…")+"\n"+
+                    I18n.tr("Основний процес: працює (")+(u.main?I18n.tr("готовий"):I18n.tr("очікує backend"))+")"+"; backend: "+(u.backend?I18n.tr("працює"):I18n.tr("зупинений"))+"; systemd: "+I18n.message(r.service||"…")+"\n"+
+                    "Uptime: "+(r.uptimeSeconds===null?I18n.tr("невідомо"):r.uptimeSeconds||0)+I18n.tr(" s; відновлення backend: ")+u.backendRestarts+I18n.tr("; активні помилки: ")+u.errors+"\n"+
+                    I18n.tr("Інтеграція: ")+I18n.message(r.integration||"…")+I18n.tr("\nКлавіші: ")+(r.toggleKey||"")+" / "+(r.settingsKey||"")+"\n"+
+                    I18n.tr("Тема: ")+(r.themeSource||"…")+"\nbackground "+(r.background||"")+"; accent "+(r.accent||"")+"; foreground "+(r.foreground||"");
             }
         }
     }
     GroupBox {
-        id:backupGroup;visible:panel.archiveOnly;title:"Переносна резервна копія";Layout.fillWidth:true
+        id:backupGroup;visible:panel.archiveOnly;title:I18n.tr("Переносна резервна копія");Layout.fillWidth:true
         label:Label{text:backupGroup.title;color:panel.controller.foreground}
         RowLayout {
             anchors.fill:parent
-            Button { text:"Експорт ZIP…";enabled:!panel.busy;onClicked:exportDialog.open() }
-            Button { text:"Імпорт ZIP…";enabled:!panel.busy;onClicked:importDialog.open() }
-            Label { text:"Збережені налаштування + іконки";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
+            Button { text:I18n.tr("Експорт ZIP…");enabled:!panel.busy;onClicked:exportDialog.open() }
+            Button { text:I18n.tr("Імпорт ZIP…");enabled:!panel.busy;onClicked:importDialog.open() }
+            Label { text:I18n.tr("Збережені налаштування + іконки");wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
         }
     }
     RowLayout {
         visible:!panel.archiveOnly
-        Button { objectName:"testErrorButton";text:"Створити тестову помилку";onClicked:panel.testError(false) }
-        Button { objectName:"longErrorButton";text:"Довге повідомлення";onClicked:panel.testError(true) }
-        Button { objectName:"clearErrorsButton";text:"Очистити помилки";onClicked:panel.controller.clearErrors() }
+        Button { objectName:"testErrorButton";text:I18n.tr("Створити тестову помилку");onClicked:panel.testError(false) }
+        Button { objectName:"longErrorButton";text:I18n.tr("Довге повідомлення");onClicked:panel.testError(true) }
+        Button { objectName:"clearErrorsButton";text:I18n.tr("Очистити помилки");onClicked:panel.controller.clearErrors() }
     }
     RowLayout {
         visible:!panel.archiveOnly
-        Label { text:"Журнал (очищений)";color:panel.controller.foreground }
-        ComboBox { id:level;model:["Усі","ERROR","WARN","INFO","DEBUG"] }
-        Button { text:"Зберегти журнал…";enabled:!panel.busy;onClicked:logDialog.open() }
+        Label { text:I18n.tr("Журнал (очищений)");color:panel.controller.foreground }
+        ComboBox { id:level;model:[I18n.tr("Усі"),"ERROR","WARN","INFO","DEBUG"] }
+        Button { text:I18n.tr("Зберегти журнал…");enabled:!panel.busy;onClicked:logDialog.open() }
     }
     ScrollView {
         id:logScroll;visible:!panel.archiveOnly;Layout.fillWidth:true;Layout.preferredHeight:180;Layout.minimumHeight:80;clip:true
@@ -100,36 +100,39 @@ Item {
             text:(panel.report.logs||[]).filter(row=>level.currentIndex===0 || row.level===level.currentText).map(row=>row.text).join("\n")
         }
     }
-    Label { visible:!panel.archiveOnly;text:panel.report.logPolicy||"Журнал обмежений 128 KiB/500 записами; довільний текст, команди та stderr приховані.";wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
+    Label { visible:!panel.archiveOnly;text:I18n.message(panel.report.logPolicy)||I18n.tr("Журнал обмежений 128 KiB/500 записами; довільний текст, команди та stderr приховані.");wrapMode:Text.WordWrap;Layout.fillWidth:true;color:panel.controller.foreground }
         }
     }
-    Dialogs.FileDialog { id:exportDialog;title:"Експортувати збережену конфігурацію";fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"zip";nameFilters:["ZIP (*.zip)"];onAccepted:{panel.exportPath=selectedFile.toString();if(panel.controller.config.pages.some(p=>p.items.some(i=>WindowMatch.hasCustomCommand(i)))) exportConfirm.open();else panel.send("archive-export",{path:panel.exportPath,includeCommands:false});} }
-    Dialogs.FileDialog { id:importDialog;title:"Виберіть резервну копію";fileMode:Dialogs.FileDialog.OpenFile;nameFilters:["ZIP (*.zip)"];onAccepted:{panel.archivePath=selectedFile.toString();panel.send("archive-preview",{path:panel.archivePath});} }
-    Dialogs.FileDialog { id:logDialog;title:"Зберегти очищений журнал";fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"txt";onAccepted:panel.send("save-log",{path:selectedFile.toString()}) }
+    Dialogs.FileDialog {
+        acceptLabel:I18n.tr("Застосувати"); rejectLabel:I18n.tr("Скасувати"); id:exportDialog;title:I18n.tr("Експортувати збережену конфігурацію");fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"zip";nameFilters:["ZIP (*.zip)"];onAccepted:{panel.exportPath=selectedFile.toString();if(panel.controller.config.pages.some(p=>p.items.some(i=>WindowMatch.hasCustomCommand(i)))) exportConfirm.open();else panel.send("archive-export",{path:panel.exportPath,includeCommands:false});} }
+    Dialogs.FileDialog {
+        acceptLabel:I18n.tr("Застосувати"); rejectLabel:I18n.tr("Скасувати"); id:importDialog;title:I18n.tr("Виберіть резервну копію");fileMode:Dialogs.FileDialog.OpenFile;nameFilters:["ZIP (*.zip)"];onAccepted:{panel.archivePath=selectedFile.toString();panel.send("archive-preview",{path:panel.archivePath});} }
+    Dialogs.FileDialog {
+        acceptLabel:I18n.tr("Застосувати"); rejectLabel:I18n.tr("Скасувати"); id:logDialog;title:I18n.tr("Зберегти очищений журнал");fileMode:Dialogs.FileDialog.SaveFile;defaultSuffix:"txt";onAccepted:panel.send("save-log",{path:selectedFile.toString()}) }
     Dialog {
-        id:exportConfirm;title:"Експортувати власні команди?";modal:true;popupType:Popup.Item
-        implicitWidth:Math.max(280,Math.min(540,panel.width||540));standardButtons:Dialog.Yes|Dialog.No
+        id:exportConfirm;title:I18n.tr("Експортувати власні команди?");modal:true;popupType:Popup.Item
+        implicitWidth:Math.max(280,Math.min(540,panel.width||540));footer:DialogButtonBox { Button { text:I18n.tr("Так"); DialogButtonBox.buttonRole:DialogButtonBox.AcceptRole } Button { text:I18n.tr("Скасувати"); DialogButtonBox.buttonRole:DialogButtonBox.RejectRole } onAccepted:(parent as Dialog).accept(); onRejected:(parent as Dialog).reject() }
         background:Rectangle{color:panel.controller.background;radius:6;border.width:1;border.color:panel.controller.accent}
-        contentItem:Label {wrapMode:Text.WordWrap;color:panel.controller.foreground;text:"Архів міститиме точний текст збережених власних команд. Якщо ви вписали в них паролі чи токени, вони також увійдуть до копії. Архів не шифрується. Підтверджуєте експорт цих даних? Системні облікові дані, змінні середовища та журнали не додаються."}
+        contentItem:Label {wrapMode:Text.WordWrap;color:panel.controller.foreground;text:I18n.tr("Архів міститиме точний текст збережених власних команд. Якщо ви вписали в них паролі чи токени, вони також увійдуть до копії. Архів не шифрується. Підтверджуєте експорт цих даних? Системні облікові дані, змінні середовища та журнали не додаються.")}
         onAccepted:panel.send("archive-export",{path:panel.exportPath,includeCommands:true})
     }
     Dialog {
-        id:importConfirm;title:"Імпортувати резервну копію?";modal:true;popupType:Popup.Item
+        id:importConfirm;title:I18n.tr("Імпортувати резервну копію?");modal:true;popupType:Popup.Item
         background:Rectangle{color:panel.controller.background;radius:6;border.width:1;border.color:panel.controller.accent}
-        implicitWidth:Math.max(280,Math.min(540,panel.width||540));standardButtons:Dialog.Ok|Dialog.Cancel
+        implicitWidth:Math.max(280,Math.min(540,panel.width||540));footer:DialogButtonBox { Button { text:I18n.tr("Застосувати"); DialogButtonBox.buttonRole:DialogButtonBox.AcceptRole } Button { text:I18n.tr("Скасувати"); DialogButtonBox.buttonRole:DialogButtonBox.RejectRole } onAccepted:(parent as Dialog).accept(); onRejected:(parent as Dialog).reject() }
         contentItem:Label {
             wrapMode:Text.WordWrap;color:panel.controller.foreground;textFormat:Text.PlainText
-            text:panel.archive ? "Формат "+panel.archive.metadata.formatVersion+", Sidebar "+panel.archive.metadata.appVersion+", "+panel.archive.metadata.createdAt+"\nСторінок: "+panel.archive.pages+"; ярликів: "+panel.archive.items+"; іконок: "+panel.archive.icons+"\n"+
-                (panel.archive.commands ? "УВАГА: власних команд запуску: "+panel.archive.commands+". Вони не виконуються під час імпорту. Перевірте їх до запуску ярликів.\n" : "")+
-                "Поточна конфігурація буде зарезервована й замінена. Конфліктні клавіші не застосовуються."+(panel.dirty ? "\nНезбережені зміни чернетки буде втрачено." : "") : "";
+            text:panel.archive ? I18n.tr("Формат ")+panel.archive.metadata.formatVersion+", Sidebar "+panel.archive.metadata.appVersion+", "+panel.archive.metadata.createdAt+I18n.tr("\nСторінок: ")+panel.archive.pages+I18n.tr("; ярликів: ")+panel.archive.items+I18n.tr("; іконок: ")+panel.archive.icons+"\n"+
+                (panel.archive.commands ? I18n.tr("УВАГА: власних команд запуску: ")+panel.archive.commands+I18n.tr(". Вони не виконуються під час імпорту. Перевірте їх до запуску ярликів.\n") : "")+
+                I18n.tr("Поточна конфігурація буде зарезервована й замінена. Конфліктні клавіші не застосовуються.")+(panel.dirty ? I18n.tr("\nНезбережені зміни чернетки буде втрачено.") : "") : "";
         }
         onAccepted:panel.send("archive-import",{path:panel.archivePath,fingerprint:panel.archive.fingerprint})
     }
     Dialog {
-        id:restartConfirm;title:"Перезапустити Sidebar?";modal:true;popupType:Popup.Item
+        id:restartConfirm;title:I18n.tr("Перезапустити Sidebar?");modal:true;popupType:Popup.Item
         background:Rectangle{color:panel.controller.background;radius:6;border.width:1;border.color:panel.controller.accent}
-        implicitWidth:Math.max(280,Math.min(460,panel.width||460));standardButtons:Dialog.Yes|Dialog.No
-        contentItem:Label {wrapMode:Text.WordWrap;color:panel.controller.foreground;text:"Буде використано чинний runtime і захист від дублів."+(panel.dirty ? "\nУВАГА: незбережені зміни налаштувань буде втрачено." : "")}
+        implicitWidth:Math.max(280,Math.min(460,panel.width||460));footer:DialogButtonBox { Button { text:I18n.tr("Так"); DialogButtonBox.buttonRole:DialogButtonBox.AcceptRole } Button { text:I18n.tr("Скасувати"); DialogButtonBox.buttonRole:DialogButtonBox.RejectRole } onAccepted:(parent as Dialog).accept(); onRejected:(parent as Dialog).reject() }
+        contentItem:Label {wrapMode:Text.WordWrap;color:panel.controller.foreground;text:I18n.tr("Буде використано чинний runtime і захист від дублів.")+(panel.dirty ? I18n.tr("\nУВАГА: незбережені зміни налаштувань буде втрачено.") : "")}
         onAccepted:panel.send("restart-runtime",null)
     }
 }

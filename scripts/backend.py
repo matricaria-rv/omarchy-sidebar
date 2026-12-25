@@ -10,6 +10,7 @@ import shlex
 import stat
 import subprocess
 import sys
+from localization import translate
 import tempfile
 import time
 import tomllib
@@ -23,6 +24,7 @@ import launching
 import backup_archive
 import diagnostics
 import decorations
+import config_migration
 from types import SimpleNamespace
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
@@ -30,19 +32,20 @@ ROOT = CONFIG / 'omarchy-sidebar'
 DEFAULT = {'version': 1, 'appearance': {'columns': 3, 'rows': 12, 'iconSize': 48,
     'spacing': 12, 'opacity': 0.95, 'radius': 16, 'autoTheme': True,
     'background': '#1a1b26', 'foreground': '#c0caf5', 'accent': '#7aa2f7', 'followBarStyle': True,
-    'cellSize':0,'circularOuterDiameter':0,'circularInnerDiameter':-1,'circularRadialPosition':50,'circularAngularOffset':0,'modeStyles':{},'circularRows':1,'arcBoundarySeparators':False,'heroOffsetX':0,'heroOffsetY':0,'decorations':{},'circularBackgroundShape':'disc','carouselRotateIcons':False,'displayMode':'grid','carouselUnit':'icon','carouselLoop':False,'carouselRadius':180,'carouselIconSize':48,'carouselSpacing':16,'carouselDuration':180,'carouselBackground':True,'circularPosition':'center',
+    'cellSize':0,'decorations':{},
     'blockSpacing':48,'showRunning':True,'runningAutoColor':True,'runningLength':30,'runningThickness':3,'runningOpacity':1.0,'runningColor':'',
     'side':'right','lengthMode':'full','lengthPercent':70,'alignment':'center','borderWidth':1,'borderVisible':True,'borderColor':'',
     'autoSeparators':True,'autoSeparatorLength':70,'autoSeparatorThickness':1,'autoSeparatorOpacity':0.4,'autoSeparatorColor':''},
     'behavior': {'toggleKey': 'SUPER + ALT + Z', 'settingsKey': 'SUPER + ALT + F10',
     'edgeWidth': 2, 'edgeStart': 0, 'edgeEnd': 100, 'openDelay': 150,
     'hideDelay': 300, 'animationDuration': 180, 'autostart': True, 'blockFullscreen': True,
-    'activationFollowsPanel':True,'errorMode':'indicator','launchMode':'focus-shift','rememberPage':True,'startPageId':'main'},
+    'activationFollowsPanel':True,'errorMode':'indicator','launchMode':'focus-shift','rememberPage':True,'startPageId':'main','language':'auto'},
     'stylePresets':[],
     'pages': [{'id': 'main', 'name':'Головна', 'items': []}]}
 
 
 def validate(value):
+    value = config_migration.stable(value)
     result = copy.deepcopy(DEFAULT)
     if (not isinstance(value, dict) or type(value.get('version', 1)) is not int
             or value.get('version', 1) != 1):
@@ -60,7 +63,7 @@ def validate(value):
               'openDelay': (0, 3000), 'hideDelay': (0, 3000), 'animationDuration': (0, 2000),
               'borderWidth':(0,8),'lengthPercent':(1,100),'autoSeparatorLength':(1,100),
               'autoSeparatorThickness':(1,16),'autoSeparatorOpacity':(0,1),'blockSpacing':(0,128),
-              'cellSize':(0,256),'circularOuterDiameter':(0,4096),'circularInnerDiameter':(-1,4095),'circularRadialPosition':(0,100),'circularAngularOffset':(-360,360),'circularRows':(1,6),'heroOffsetX':(-600,600),'heroOffsetY':(-600,600),'carouselRadius':(80,600),'carouselIconSize':(16,128),'carouselSpacing':(0,128),'carouselDuration':(0,2000),
+              'cellSize':(0,256),
               'runningLength':(1,100),'runningThickness':(1,8),'runningOpacity':(0,1)}
     for group in ('appearance', 'behavior'):
         for key, val in result[group].items():
@@ -75,7 +78,7 @@ def validate(value):
             raise ValueError(f'Invalid color: {key}')
     decorations.validate(result['appearance']['decorations'])
     b = result['behavior']
-    for group,key,values in (('appearance','circularBackgroundShape',('disc','ring')),('appearance','displayMode',('grid','linear','circular')),('appearance','carouselUnit',('icon','row')),('appearance','circularPosition',('center','right','left','top','bottom')),('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
+    for group,key,values in (('behavior','language',('auto','en','uk')),('appearance','side',('right','left','top','bottom')),('appearance','lengthMode',('full','grid','custom')),
                              ('appearance','alignment',('start','center','end')),('behavior','errorMode',('indicator','full','log')),('behavior','launchMode',('always','focus','focus-shift'))):
         if result[group][key] not in values: raise ValueError('Invalid '+key)
     for key in ('autoSeparatorColor','runningColor','borderColor'):
@@ -84,7 +87,7 @@ def validate(value):
     if result['appearance']['runningAutoColor'] is False and not result['appearance']['runningColor']: raise ValueError('Вкажіть ручний колір індикатора #rrggbb.')
     if b['edgeStart'] >= b['edgeEnd']:
         raise ValueError('Activation zone start must precede end')
-    for key in ('arcBoundarySeparators','carouselRotateIcons','carouselLoop','carouselBackground','autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
+    for key in ('autoTheme', 'followBarStyle','autoSeparators','showRunning','runningAutoColor','borderVisible'):
         if not isinstance(result['appearance'][key], bool):
             raise ValueError(f'Invalid boolean {key}')
     for key in ('autostart', 'blockFullscreen','activationFollowsPanel','rememberPage'):
@@ -94,18 +97,6 @@ def validate(value):
         b[key] = normalize_shortcut(b[key])
     if b['toggleKey'] == b['settingsKey']:
         raise ValueError('Shortcuts must differ')
-    outer=result['appearance']['circularOuterDiameter'];inner=result['appearance']['circularInnerDiameter']
-    if outer and outer<64:raise ValueError('Зовнішній діаметр: 0 (авто) або від64 px.')
-    if outer and inner>=outer:raise ValueError('Внутрішній діаметр має бути меншим за зовнішній.')
-    styles=result['appearance']['modeStyles']
-    mode_keys={
-        'linear':{'carouselUnit','carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground'},
-        'circular':{'carouselIconSize','carouselSpacing','carouselDuration','carouselLoop','carouselBackground','carouselRadius','circularPosition','circularBackgroundShape','carouselRotateIcons','circularRows','arcBoundarySeparators','heroOffsetX','heroOffsetY','circularOuterDiameter','circularInnerDiameter','circularRadialPosition','circularAngularOffset'}}
-    if not isinstance(styles,dict) or styles.keys()-mode_keys.keys():raise ValueError('Invalid modeStyles')
-    for mode,overrides in styles.items():
-        if not isinstance(overrides,dict) or overrides.keys()-mode_keys[mode]:raise ValueError('Invalid mode style fields')
-        probe=copy.deepcopy(result['appearance']);probe['modeStyles']={};probe.update(overrides)
-        validate({'appearance':probe})
     presets=value.get('stylePresets',[])
     if not isinstance(presets,list) or len(presets)>32:raise ValueError('Invalid style presets')
     ids=set();names=set();result['stylePresets']=[]
@@ -329,7 +320,12 @@ def load():
     path = ROOT / 'config.json'
     if not path.exists():
         atomic(path, json.dumps(DEFAULT, indent=2) + '\n')
-    return migrate_separators(validate(json.loads(path.read_text(encoding='utf-8'))))
+    original = json.loads(path.read_text(encoding='utf-8'))
+    result = migrate_separators(validate(original))
+    if config_migration.stable(original) != original:
+        backup(path)
+        atomic(path, json.dumps(result, ensure_ascii=False, indent=2) + '\n')
+    return result
 
 
 def read_toml(path):
@@ -1019,5 +1015,5 @@ if __name__ == '__main__':
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f'omarchy-sidebar: {error}', file=sys.stderr)
+        print('omarchy-sidebar: '+translate(error), file=sys.stderr)
         sys.exit(1)

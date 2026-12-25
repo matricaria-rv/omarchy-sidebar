@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-VERSION='0.5.1'
+VERSION='1.0.0'
 _folder_cache={}
 
 

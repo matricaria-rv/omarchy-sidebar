@@ -92,6 +92,7 @@ class V02Tests(unittest.TestCase):
         root=Path(self.temp.name)/'app'
         (root/'scripts').mkdir(parents=True)
         shutil.copy2(PROJECT/'scripts/runtime.py', root/'scripts/runtime.py')
+        shutil.copy2(PROJECT/'scripts/localization.py', root/'scripts/localization.py')
         fake=Path(self.temp.name)/'bin';fake.mkdir()
         qs=fake/'qs'
         if exit_code is None:

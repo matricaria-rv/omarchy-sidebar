@@ -13,7 +13,7 @@ Item {
     readonly property int rows: revision >= 0 && config ? config.appearance.rows : 12
     readonly property bool sideways: revision >= 0 && config ? GridLayout.horizontal(config.appearance.side || "right") : false
     readonly property var dims: GridLayout.dimensions(n,rows,sideways)
-    readonly property real unit: revision>=0 && config ? config.appearance.iconSize+config.appearance.spacing : 60
+    readonly property real unit: revision>=0 && config ? Math.max(config.appearance.iconSize,config.appearance.cellSize||0)+config.appearance.spacing : 60
     readonly property real gap: revision>=0 && config ? config.appearance.spacing : 12
     readonly property real blockSpacing: revision>=0 && config && config.appearance.blockSpacing!==undefined ? config.appearance.blockSpacing : 48
     readonly property var extent: GridLayout.extent(n,rows,sideways,unit,gap,blockSpacing,page ? page.separators||[] : [])

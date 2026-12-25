@@ -8,10 +8,9 @@ Item {
     required property color themeAccent
     property var entry:null
     property string iconRoot:""
-    property bool central:false
     property bool animationsEnabled:true
-    readonly property string decorationState:Decoration.selectedState(running,hovered,selected,central)
-    readonly property var decorationConfig:Decoration.resolve(appearance,entry,decorationState) || (central?Decoration.resolve(appearance,entry,"selected"):null)
+    readonly property string decorationState:Decoration.selectedState(running,hovered,selected)
+    readonly property var decorationConfig:Decoration.resolve(appearance,entry,decorationState)
     readonly property bool customReady:!!custom.item && (custom.item as DecorativeImage).ready
     property bool running: false
     property bool hovered: false

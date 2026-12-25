@@ -4,7 +4,7 @@ function resolve(appearance,entry,state) {
     if(local.enabled===true && local[state]!==undefined)return local[state];
     return global.enabled===false?null:global[state]||null;
 }
-function selectedState(running,hovered,selected,central){return central?"center":selected?"selected":hovered?"hovered":running?"running":"";}
+function selectedState(running,hovered,selected){return selected?"selected":hovered?"hovered":running?"running":"";}
 function value(config,key,fallback){return config && config[key]!==undefined?config[key]:fallback;}
 function source(image,root,home){
     if(!image || !/\.(png|svg)$/i.test(image))return "";

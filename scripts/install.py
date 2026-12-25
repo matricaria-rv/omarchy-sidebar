@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from localization import translate
 import tempfile
 import time
 
@@ -146,5 +147,5 @@ if __name__ == '__main__':
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-        print(f'Installation failed; previous installation preserved.\n{error}', file=sys.stderr)
+        print(translate('Installation failed; previous installation preserved.')+'\n'+translate(error), file=sys.stderr)
         sys.exit(1)

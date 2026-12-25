@@ -14,7 +14,7 @@ Rectangle {
     readonly property bool hovered: pointer.hovered || detailHover.hovered
     visible: controller.errors.count > 0 && (controller.behavior.errorMode || "indicator") !== "log"
     color: "#854f54"; radius: 3
-    Label { anchors.fill: parent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: "ПОМИЛКА" + (badge.controller.errors.count>1 ? " ("+badge.controller.errors.count+")" : ""); color: badge.controller.foreground; font.pixelSize: 11 }
+    Label { anchors.fill: parent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight; text: I18n.tr("ПОМИЛКА") + (badge.controller.errors.count>1 ? " ("+badge.controller.errors.count+")" : ""); color: badge.controller.foreground; font.pixelSize: 11 }
     HoverHandler { id: pointer }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: badge.controller.clearErrors() }
     onHoveredChanged: { if (hovered) closeTimer.stop(); else closeTimer.restart(); }
@@ -45,7 +45,7 @@ Rectangle {
                     Button { text: "‹"; enabled: badge.selected>0; onClicked: badge.selected-- }
                     Label { Layout.fillWidth: true; color: badge.controller.foreground; text: Math.min(badge.selected+1,badge.controller.errors.count)+" / "+badge.controller.errors.count }
                     Button { text: "›"; enabled: badge.selected<badge.controller.errors.count-1; onClicked: badge.selected++ }
-                    Button { text: "Очистити"; onClicked: badge.controller.clearErrors() }
+                    Button { text: I18n.tr("Очистити"); onClicked: badge.controller.clearErrors() }
                 }
                 ScrollView {
                     id: errorScroll
@@ -53,7 +53,7 @@ Rectangle {
                     contentWidth: availableWidth
                     Label {
                         width: errorScroll.availableWidth; color: badge.controller.foreground; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText
-                        text: { const entry=badge.controller.errors.entries[Math.min(badge.selected,badge.controller.errors.count-1)]; return entry ? entry.message+(entry.repeats>1 ? "\nПовторів: "+entry.repeats : "") : ""; }
+                        text: { const entry=badge.controller.errors.entries[Math.min(badge.selected,badge.controller.errors.count-1)]; return entry ? I18n.message(entry.message)+(entry.repeats>1 ? I18n.tr("\nПовторів: ")+entry.repeats : "") : ""; }
                     }
                 }
             }

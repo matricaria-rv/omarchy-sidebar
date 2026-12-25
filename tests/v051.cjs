@@ -18,4 +18,4 @@ for(const n of [1,2,3,4,12])for(const rows of [1,5,12,40])for(const side of [fal
 const tiny=[{position:1,displayMode:'lineText',text:'Header',fontSize:48,length:1}];
 const frame=g.separatorFrame(tiny[0],1,3,true,16,0,48,0,tiny),size=g.extent(1,3,true,16,0,0,tiny);
 assert.ok(frame.height>=48 && frame.y>=0 && frame.y+frame.height<=size.height);
-console.log('v0.5.1: '+count+' canonical cells; vertical blocks/auto lines, 100% lengths and visible headers passed');
+console.log('Grid regressions: '+count+' canonical cells; vertical blocks/auto lines, 100% lengths and visible headers passed');

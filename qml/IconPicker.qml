@@ -25,7 +25,7 @@ FloatingWindow {
     function reloadCatalog(){if(worker.running)return;icons=[];filtered=[];error="";catalogLoaded=false;busy=true;scanKey=cacheKey;worker.running=true;}
     property var catalogCommand: ["python3", Quickshell.shellPath("../scripts/icon_catalog.py")]
     signal chosen(string value)
-    title: "Omarchy Sidebar — Icon Picker"
+    title: I18n.tr("Omarchy Sidebar — Icon Picker")
     implicitWidth: Math.min(760, screen ? screen.width - 40 : 760)
     implicitHeight: Math.min(600, screen ? screen.height - 40 : 600)
     color: background
@@ -73,25 +73,28 @@ FloatingWindow {
     }
     Timer { id: filterTimer; interval: 100; onTriggered: picker.filterIcons() }
     Dialogs.FileDialog {
+        acceptLabel:I18n.tr("Застосувати"); rejectLabel:I18n.tr("Скасувати");
         id: fileDialog
-        title: "Виберіть власну іконку"
+        title: I18n.tr("Виберіть власну іконку")
         fileMode: Dialogs.FileDialog.OpenFile
-        nameFilters: ["Іконки (*.png *.svg *.jpg *.jpeg *.PNG *.SVG *.JPG *.JPEG)"]
+        nameFilters: [I18n.tr("Іконки (*.png *.svg *.jpg *.jpeg *.PNG *.SVG *.JPG *.JPEG)")]
         onAccepted: { if (picker.targetEntry) picker.chosen(selectedFile.toString()); picker.visible = false; }
     }
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: 12
+    ThemeSurface {
+        anchors.fill:parent;padding:12
+        backgroundColor:picker.background;foreground:picker.foreground;accent:picker.accent
+        contentItem:ColumnLayout {
         Keys.onEscapePressed: picker.visible = false
         RowLayout {
-            Button {text:"↻";enabled:!picker.busy;onClicked:picker.reloadCatalog();ToolTip.visible:hovered;ToolTip.text:"Оновити каталог іконок"}
-            TextField { id: search; objectName: "iconSearch"; Layout.fillWidth: true; placeholderText: "Пошук іконки за назвою…"; onTextChanged: filterTimer.restart() }
+            Button {text:"↻";enabled:!picker.busy;onClicked:picker.reloadCatalog();ToolTip.visible:hovered;ToolTip.text:I18n.tr("Оновити каталог іконок")}
+            TextField { id: search; objectName: "iconSearch"; Layout.fillWidth: true; placeholderText: I18n.tr("Пошук іконки за назвою…"); onTextChanged: filterTimer.restart() }
             ComboBox {
                 id: categories; objectName: "iconCategory"; textRole: "label"; valueRole: "key"
-                model: [{key:"all",label:"Усі"},{key:"folders",label:"Папки"},{key:"applications",label:"Програми"},{key:"devices",label:"Пристрої"},{key:"documents",label:"Документи"},{key:"actions",label:"Дії"},{key:"other",label:"Інші"}]
+                model: [{key:"all",label:I18n.tr("Усі")},{key:"folders",label:I18n.tr("Папки")},{key:"applications",label:I18n.tr("Програми")},{key:"devices",label:I18n.tr("Пристрої")},{key:"documents",label:I18n.tr("Документи")},{key:"actions",label:I18n.tr("Дії")},{key:"other",label:I18n.tr("Інші")}]
                 onActivated: filterTimer.restart()
             }
         }
-        Label { text: picker.busy ? "Пошук установлених іконок…" : picker.filtered.length + " іконок · " + picker.themeName; color: picker.foreground }
+        Label { text: picker.busy ? I18n.tr("Пошук установлених іконок…") : picker.filtered.length + I18n.tr(" іконок · ") + picker.themeName; color: picker.foreground }
         GridView {
             id: grid
             objectName: "iconGrid"
@@ -117,15 +120,16 @@ FloatingWindow {
         }
         RowLayout {
             Image { Layout.preferredWidth: 56; Layout.preferredHeight: 56; sourceSize: Qt.size(56,56); asynchronous: true; source: picker.displaySource(picker.selectedIcon); fillMode: Image.PreserveAspectFit }
-            Label { Layout.fillWidth: true; text: picker.selectedIcon ? picker.selectedIcon.name : "Оберіть іконку"; color: picker.foreground; elide: Text.ElideMiddle }
+            Label { Layout.fillWidth: true; text: picker.selectedIcon ? picker.selectedIcon.name : I18n.tr("Оберіть іконку"); color: picker.foreground; elide: Text.ElideMiddle }
         }
-        Label { visible: picker.error !== ""; text: picker.error; color: picker.foreground; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+        Label { visible: picker.error !== ""; text: I18n.message(picker.error); color: picker.foreground; wrapMode: Text.WordWrap; Layout.fillWidth: true }
         RowLayout {
-            Button { text: "Власний файл…"; onClicked: fileDialog.open() }
-            Button { text: "Стандартна"; onClicked: { if (picker.targetEntry) picker.chosen(""); picker.visible = false; } }
+            Button { text: I18n.tr("Власний файл…"); onClicked: fileDialog.open() }
+            Button { text: I18n.tr("Стандартна"); onClicked: { if (picker.targetEntry) picker.chosen(""); picker.visible = false; } }
             Item { Layout.fillWidth: true }
-            Button { text: "Скасувати"; onClicked: picker.visible = false }
-            Button { objectName: "applyIcon"; text: "Застосувати"; enabled: !!picker.selectedIcon; onClicked: picker.applySelection() }
+            Button { text: I18n.tr("Скасувати"); onClicked: picker.visible = false }
+            Button { objectName: "applyIcon"; text: I18n.tr("Застосувати"); enabled: !!picker.selectedIcon; onClicked: picker.applySelection() }
         }
+    }
     }
 }

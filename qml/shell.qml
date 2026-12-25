@@ -42,16 +42,17 @@ ShellRoot {
     function reportError(message) { if (error === message) errorState.add(message); else error = message; }
     function clearErrors() { errorState.clear(); error = ""; }
     readonly property var appearance: config ? Appearance.effective(config.appearance) : ({})
+    onConfigChanged: if(config) I18n.language=config.behavior.language||"auto"
     readonly property var behavior: config ? config.behavior : ({})
     readonly property var items: config ? pageState.page ? pageState.page.items : [] : []
     readonly property var visibleEntries: items.map((entry,index)=>({entry:entry,sourceIndex:index})).filter(e=>e.entry.row<(appearance.rows||12) && e.entry.column<(appearance.columns||3))
     readonly property var separators: config ? (pageState.page ? (pageState.page.separators || []) : []) : []
     readonly property bool sideways: GridLayout.horizontal(appearance.side || "right")
     readonly property var viewSize: GridLayout.dimensions(appearance.columns || 3,appearance.rows || 12,sideways)
-    readonly property var visualItems: GridLayout.items(items,appearance.columns || 3,sideways,appearance.rows || 12,(appearance.iconSize||48)+(appearance.spacing||0),appearance.spacing||0,appearance.blockSpacing===undefined?48:appearance.blockSpacing,separators)
+    readonly property var visualItems: GridLayout.items(items,appearance.columns || 3,sideways,appearance.rows || 12,Math.max(appearance.iconSize||48,appearance.cellSize||0)+(appearance.spacing||0),appearance.spacing||0,appearance.blockSpacing===undefined?48:appearance.blockSpacing,separators)
     readonly property color background: appearance.autoTheme ? theme.background : (appearance.background || "#1a1b26")
     readonly property color foreground: appearance.autoTheme ? theme.foreground : (appearance.foreground || "#c0caf5")
-    readonly property color separatorForeground: theme.accent || accent
+    readonly property color separatorForeground: accent
     readonly property real surfaceOpacity: appearance.followBarStyle ? (theme.opacity === undefined ? 1 : theme.opacity) : (appearance.opacity || 0.95)
     readonly property real surfaceRadius: appearance.followBarStyle ? (theme.radius || 0) : (appearance.radius || 0)
     readonly property int surfaceBorderWidth: appearance.borderVisible===false ? 0 : appearance.borderWidth === undefined ? 1 : appearance.borderWidth
@@ -117,7 +118,7 @@ ShellRoot {
         function hide(): void { console.info("ipc received action=hide"); app.close(); }
         function status(): string {
             console.info("ipc received action=status");
-            return JSON.stringify({mode: app.mode, selected: app.selected, error: errorState.latest || app.error, errorCount: errorState.count, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, activePageId: app.activePageId, version: "0.5.1"});
+            return JSON.stringify({mode: app.mode, selected: app.selected, error: errorState.latest || app.error, errorCount: errorState.count, loaded: app.ready, settingsVisible: settingsWindow.visible, backendRestarts: backend.restartCount, recoveryStopped: backend.circuitOpen, activePageId: app.activePageId, version: "1.0.0"});
         }
     }
     Connections {
@@ -129,10 +130,6 @@ ShellRoot {
     Variants {
         model: Quickshell.screens
         delegate: Sidebar { required property var modelData; screen: modelData; controller: app }
-    }
-    Variants {
-        model: Quickshell.screens
-        delegate: CircularPanel {required property var modelData;screen:modelData;controller:app}
     }
     Settings { id: settingsWindow; controller: app; iconRoot: app.iconRoot; separatorForeground: app.separatorForeground; themeKey: JSON.stringify(app.theme) }
 }

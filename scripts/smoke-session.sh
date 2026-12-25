@@ -6,6 +6,8 @@ trap 'rm -rf -- "$test_dir"' EXIT
 mkdir -p "$test_dir/runtime" "$test_dir/qml" "$test_dir/scripts"
 chmod 700 "$test_dir/runtime"
 cp "$project_dir/qml/BackendProcess.qml" "$project_dir/qml/BackendSession.qml" "$test_dir/qml/"
+cp "$project_dir/qml/qmldir" "$project_dir/qml/I18n.qml" "$test_dir/qml/"
+cp -r "$project_dir/qml/locales" "$test_dir/qml/"
 cp "$project_dir/tests/session-probe.py" "$test_dir/scripts/"
 sed '/import "..\/qml"/d' "$project_dir/tests/session-smoke.qml" > "$test_dir/qml/shell.qml"
 for mode in once always hang idle; do

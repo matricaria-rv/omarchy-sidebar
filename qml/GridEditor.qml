@@ -6,6 +6,10 @@ import "GridLayout.js" as GridLayout
 FocusScope {
     id: canvas
     required property var editor
+    readonly property color background:editor.previewColor("background")
+    readonly property color foreground:editor.previewColor("foreground")
+    readonly property color accent:editor.previewColor("accent")
+    readonly property color separatorColor:editor.draft && editor.draft.appearance.autoTheme===false ? accent : editor.separatorForeground
     readonly property int canonicalColumns: editor.revision >= 0 && editor.draft ? editor.draft.appearance.columns : 3
     readonly property int canonicalRows: editor.revision >= 0 && editor.draft ? editor.draft.appearance.rows : 12
     readonly property bool sideways: editor.revision >= 0 && !!editor.draft && GridLayout.horizontal(editor.draft.appearance.side || "right")
@@ -57,8 +61,8 @@ FocusScope {
                         readonly property var pixel: GridLayout.pixel(canonical.row,canonical.column,canvas.canonicalColumns,canvas.sideways,canvas.pitch,canvas.gapSize,canvas.blockSpacing,canvas.editor.separators)
                         x: pixel.x; y: pixel.y
                         width: canvas.cellSize; height: canvas.cellSize; radius: 8
-                        color: canvas.editor.controller.background
-                        border.color: canvas.editor.cell === canonicalIndex && !canvas.editor.selectedSeparatorId ? canvas.editor.controller.accent : Qt.rgba(canvas.editor.controller.foreground.r,canvas.editor.controller.foreground.g,canvas.editor.controller.foreground.b,0.35)
+                        color: canvas.background
+                        border.color: canvas.editor.cell === canonicalIndex && !canvas.editor.selectedSeparatorId ? canvas.accent : Qt.rgba(canvas.foreground.r,canvas.foreground.g,canvas.foreground.b,0.35)
                         AppIcon { anchors.centerIn: parent; width:canvas.editor.draft?canvas.editor.draft.appearance.iconSize:48;height:width; visible: !!cell.entry; entry: cell.entry; iconRoot: canvas.editor.iconRoot; revision: canvas.editor.revision }
                         MouseArea {
                             id: cellMouse
@@ -94,13 +98,13 @@ FocusScope {
                             id: line
                             entry: decoration.modelData; areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize
                             x: 6; y: 6
-                            columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.editor.controller.foreground
-                            allowHover:!canvas.editor.placing;layoutSeparators:canvas.editor.separators; themeColor: canvas.editor.separatorForeground; revision: canvas.editor.revision
+                            columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.foreground
+                            allowHover:!canvas.editor.placing;layoutSeparators:canvas.editor.separators; themeColor: canvas.separatorColor; revision: canvas.editor.revision
                         }
                         Rectangle {
                             anchors.fill: parent
                             visible: canvas.editor.selectedSeparatorId === decoration.modelData.id
-                            color: "transparent"; border.color: canvas.editor.controller.accent; radius: 3
+                            color: "transparent"; border.color: canvas.accent; radius: 3
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -111,8 +115,8 @@ FocusScope {
                         Menu {
                             id: menu
                             popupType: Popup.Item
-                            MenuItem { objectName: "moveSeparatorAction-" + decoration.modelData.id; text: "Перемістити між рядами"; onTriggered: canvas.editor.beginMove(decoration.modelData.id) }
-                            MenuItem { objectName: "deleteSeparatorAction-" + decoration.modelData.id; text: "Видалити перегородку"; onTriggered: canvas.editor.removeSeparator(decoration.modelData.id) }
+                            MenuItem { objectName: "moveSeparatorAction-" + decoration.modelData.id; text: I18n.tr("Перемістити між рядами"); onTriggered: canvas.editor.beginMove(decoration.modelData.id) }
+                            MenuItem { objectName: "deleteSeparatorAction-" + decoration.modelData.id; text: I18n.tr("Видалити перегородку"); onTriggered: canvas.editor.removeSeparator(decoration.modelData.id) }
                         }
                     }
                 }
@@ -124,7 +128,7 @@ FocusScope {
                         x: modelData.x; y: modelData.y
                         width: modelData.width; height: modelData.height; z: 3
                         visible: canvas.editor.placing
-                        color: Qt.rgba(canvas.editor.controller.accent.r,canvas.editor.controller.accent.g,canvas.editor.controller.accent.b,hit.containsMouse ? 0.18 : 0.05)
+                        color: Qt.rgba(canvas.accent.r,canvas.accent.g,canvas.accent.b,hit.containsMouse ? 0.18 : 0.05)
                         MouseArea {
                             id: hit; anchors.fill: parent; hoverEnabled: true
                             onEntered: canvas.hoverGap = gap.modelData.position
@@ -135,16 +139,16 @@ FocusScope {
                 }
                 Repeater {
                     model: GridLayout.automatic(canvas.editor.separators,canvas.canonicalColumns,canvas.canonicalRows,canvas.sideways,canvas.editor.draft ? canvas.editor.draft.appearance : ({})).filter(e=>!canvas.previewVisible || e.position!==canvas.hoverGap)
-                    delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize; columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.editor.controller.foreground; layoutSeparators:canvas.editor.separators; themeColor: canvas.editor.separatorForeground }
+                    delegate: SeparatorLine { required property var modelData; entry: modelData; areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize; columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.foreground; layoutSeparators:canvas.editor.separators; themeColor: canvas.separatorColor }
                 }
                 SeparatorLine {
-                    columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.editor.controller.foreground
+                    columns: canvas.canonicalColumns; rows: canvas.canonicalRows; sideways: canvas.sideways; blockSpacing: canvas.blockSpacing; foregroundColor: canvas.foreground
                     objectName: "placementPreview"
                     allowHover:false
                     visible: canvas.previewVisible; z: 4
                     entry: canvas.editor.previewSeparator(canvas.hoverGap)
                     areaWidth: content.width; pitch: canvas.pitch; gap: canvas.gapSize
-                    layoutSeparators:canvas.editor.separators; themeColor: canvas.editor.separatorForeground; revision: canvas.editor.revision
+                    layoutSeparators:canvas.editor.separators; themeColor: canvas.separatorColor; revision: canvas.editor.revision
                 }
             }
         }

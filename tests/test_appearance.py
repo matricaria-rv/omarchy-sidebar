@@ -13,22 +13,16 @@ class AppearanceTests(unittest.TestCase):
         config['pages'][0]['separators']=[dict(id='group',kind='separator',position=3,text='GROUP',displayMode='lineText',autoColor=True)]
         return config
 
-    def test_old_config_read_only_defaults_and_mode_maps_preserve_existing_values(self):
-        config=self.config_with_pins();config.pop('stylePresets',None)
-        for key in ('modeStyles','circularRows','arcBoundarySeparators','heroOffsetX','heroOffsetY'):config['appearance'].pop(key,None)
-        config['appearance'].update(carouselIconSize=64,carouselUnit='row')
+    def test_legacy_presentation_migration_preserves_content_and_backup(self):
+        config=self.config_with_pins();config['appearance'].update(displayMode='circular',carouselIconSize=64,modeStyles={'circular':{'circularRows':3}})
         b.write_config(config);raw=(b.ROOT/'config.json').read_bytes();loaded=b.load()
-        self.assertEqual((b.ROOT/'config.json').read_bytes(),raw);self.assertEqual(loaded['pages'],config['pages']);self.assertEqual(loaded['appearance']['carouselIconSize'],64);self.assertEqual(loaded['appearance']['modeStyles'],{})
-        loaded['appearance']['modeStyles']={'linear':dict(carouselIconSize=32,carouselUnit='row'),'circular':dict(carouselIconSize=48,circularRows=3,arcBoundarySeparators=True,heroOffsetX=-30,heroOffsetY=12)}
-        saved=b.handle(dict(action='save',config=loaded))['config'];self.assertEqual(saved,loaded);self.assertEqual(b.load(),loaded)
+        self.assertEqual(loaded['pages'],config['pages'])
+        self.assertEqual(loaded['behavior'],config['behavior'])
+        self.assertNotIn('displayMode',loaded['appearance'])
+        self.assertNotIn('modeStyles',loaded['appearance'])
         self.assertTrue(any(p.read_bytes()==raw for p in b.ROOT.glob('config.json.bak.*')))
-
-    def test_invalid_mode_fields_cannot_override_common_settings(self):
-        config=self.config_with_pins();b.handle(dict(action='save',config=config));raw=(b.ROOT/'config.json').read_bytes()
-        for styles in (None,[],{'grid':{}},{'linear':{'columns':1}},{'linear':{'circularRows':2}},{'circular':{'carouselUnit':'row'}},{'circular':{'circularRows':7}},{'circular':{'heroOffsetX':601}},{'circular':{'arcBoundarySeparators':1}},{'circular':{'carouselIconSize':15}}):
-            value=copy.deepcopy(config);value['appearance']['modeStyles']=styles
-            with self.subTest(styles=styles),self.assertRaises(ValueError):b.handle(dict(action='save',config=value))
-            self.assertEqual((b.ROOT/'config.json').read_bytes(),raw)
+        count=len(list(b.ROOT.glob('config.json.bak.*')));self.assertEqual(b.load(),loaded)
+        self.assertEqual(len(list(b.ROOT.glob('config.json.bak.*'))),count)
 
     def test_named_presets_only_contain_valid_appearance_and_are_preserved(self):
         config=self.config_with_pins();style=copy.deepcopy(config['appearance']);style.update(displayMode='circular',circularRows=3,heroOffsetX=-20)

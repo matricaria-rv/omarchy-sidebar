@@ -1,6 +1,6 @@
 .pragma library
 function identifier(prefix) { return prefix+"-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2); }
-function name(page) { return page.name || (page.id==="main" ? "Головна" : page.id); }
+function name(page,mainTitle) { return page.name || (page.id==="main" ? mainTitle||"Головна" : page.id); }
 function create(config,title) {
     if(config.pages.length>=24) throw new Error("Дозволено не більше 24 сторінок.");
     const page={id:identifier("page"),name:title||"Нова сторінка",items:[],separators:[]};
@@ -18,10 +18,11 @@ function remove(config,id) {
     if(config.behavior.startPageId===id) config.behavior.startPageId=config.pages[0].id;
     return true;
 }
-function duplicate(config,id) {
+function duplicate(config,id,suffix) {
+    suffix=suffix===undefined?" (копія)":suffix;
     const page=config.pages.find(p=>p.id===id);if(!page) return "";
-    const nextId=create(config,name(page).slice(0,90)+" (копія)");
-    const copy=JSON.parse(JSON.stringify(page));copy.id=nextId;copy.name=name(page).slice(0,90)+" (копія)";
+    const nextId=create(config,name(page).slice(0,90)+suffix);
+    const copy=JSON.parse(JSON.stringify(page));copy.id=nextId;copy.name=name(page).slice(0,90)+suffix;
     for(const sep of (copy.separators||[])) sep.id=identifier("sep");
     config.pages[config.pages.length-1]=copy;return nextId;
 }

@@ -19,13 +19,13 @@ class DecorationTests(unittest.TestCase):
 
     def test_read_only_defaults_and_no_loss_on_save(self):
         config=b.load()
-        for key in ('decorations','carouselRotateIcons','circularBackgroundShape'):config['appearance'].pop(key)
+        for key in ('decorations',):config['appearance'].pop(key)
         config['pages'][0]['items']=[dict(kind='folder',name='kept',path='/tmp',row=11,column=2)]
         b.write_config(config);before=(b.ROOT/'config.json').read_bytes();loaded=b.load()
         self.assertEqual((b.ROOT/'config.json').read_bytes(),before)
         self.assertEqual(loaded['pages'],config['pages']);self.assertEqual(loaded['behavior'],config['behavior'])
-        self.assertEqual(loaded['appearance']['decorations'],{});self.assertFalse(loaded['appearance']['carouselRotateIcons']);self.assertEqual(loaded['appearance']['circularBackgroundShape'],'disc')
-        loaded['appearance'].update(circularBackgroundShape='ring',carouselRotateIcons=True);b.handle(dict(action='save',config=loaded))
+        self.assertEqual(loaded['appearance']['decorations'],{})
+        loaded['appearance']['decorations']={'hovered':{'opacity':0.8}};b.handle(dict(action='save',config=loaded))
         self.assertEqual(b.load(),loaded);self.assertTrue(any(p.read_bytes()==before for p in b.ROOT.glob('config.json.bak.*')))
 
     def test_managed_assets_do_not_replace_app_icon_or_coordinates(self):
@@ -65,7 +65,7 @@ class DecorationTests(unittest.TestCase):
             incoming=copy.deepcopy(config);incoming['appearance']['decorations']={'hovered':dict(image=ref)}
             path=b.ROOT/'bad.zip'
             with zipfile.ZipFile(path,'w') as archive:
-                archive.writestr('config.json',json.dumps(incoming));archive.writestr('metadata.json',json.dumps(dict(formatVersion=1,appVersion='0.5.1',createdAt='2026-12-19T00:00:00+00:00')))
+                archive.writestr('config.json',json.dumps(incoming));archive.writestr('metadata.json',json.dumps(dict(formatVersion=1,appVersion='1.0.0',createdAt='2026-12-19T00:00:00+00:00')))
             with self.assertRaises(ValueError):b.handle(dict(action='archive-preview',config=dict(path=str(path))))
             self.assertEqual((b.ROOT/'config.json').read_bytes(),before)
 
@@ -80,7 +80,7 @@ class DecorationTests(unittest.TestCase):
         current=b.load();before=(b.ROOT/'config.json').read_bytes();data=(Path(__file__).with_name('fixtures')/'icon.svg').read_bytes();ref='icons/'+hashlib.sha256(data).hexdigest()+'.svg'
         config=copy.deepcopy(current);config['appearance']['decorations']={'hovered':dict(image=ref)};path=b.ROOT/'incoming.zip'
         with zipfile.ZipFile(path,'w') as archive:
-            archive.writestr('config.json',json.dumps(config));archive.writestr('metadata.json',json.dumps(dict(formatVersion=1,appVersion='0.5.1',createdAt='2026-12-19T00:00:00+00:00')));archive.writestr(ref,data)
+            archive.writestr('config.json',json.dumps(config));archive.writestr('metadata.json',json.dumps(dict(formatVersion=1,appVersion='1.0.0',createdAt='2026-12-19T00:00:00+00:00')));archive.writestr(ref,data)
         api=b.archive_api();preview=b.backup_archive.preview(path,api)
         def fail(request):b.atomic(b.ROOT/'config.json','{}');raise OSError('simulated save failure')
         api.handle=fail
